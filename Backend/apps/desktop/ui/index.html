@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Taricha</title>
+  <link rel="stylesheet" href="vendor/xterm/xterm.css" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <a class="skip-link" href="#stage">Skip to workspace</a>
+  <div class="app" id="app">
+
+    <!-- Menu bar (menus are built by main.js from one definition) -->
+    <header class="menubar">
+      <span class="brand" aria-hidden="true"><img class="brand-mark" src="logo.svg" alt="">Taricha</span>
+      <button type="button" id="sidebarToggle" class="icon-button panel-toggle" aria-controls="sidebar" aria-expanded="true" title="Side panel (Ctrl+B)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M9 5v14" /></svg></button>
+      <nav id="menubar" class="menus" role="menubar" aria-label="Main menu"></nav>
+      <div class="menubar-right">
+        <span id="modelPill" class="pill" title="AI model used by the assistant">No model set</span>
+        <button type="button" id="panelToggle" class="icon-button panel-toggle" aria-controls="logPanel" aria-expanded="true" title="Terminal and activity log (Ctrl+J)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 14h18" /></svg></button>
+        <button type="button" id="aiToggle" class="icon-button panel-toggle" aria-controls="assistant" aria-expanded="true" title="AI assistant (Ctrl+Shift+A)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M15 5v14" /></svg></button>
+      </div>
+    </header>
+
+    <!-- Activity bar: switches the left side panel -->
+    <nav class="activitybar" aria-label="Side panel">
+      <button type="button" class="activity" data-view="explorer" aria-pressed="false" aria-label="Explorer" title="Explorer (Ctrl+Shift+E)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h9l5 5v13H4z M13 3v5h5" /></svg>
+      </button>
+      <button type="button" class="activity" data-view="bridges" aria-pressed="false" aria-label="Bridges" title="Bridges (Ctrl+Shift+B)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v5 M15 3v5 M6 8h12v3a6 6 0 0 1-12 0z M12 17v4" /></svg>
+        <span id="bridgeBadge" class="activity-badge" hidden></span>
+      </button>
+      <button type="button" class="activity" data-view="scm" aria-pressed="false" aria-label="Source control" title="Source control (Ctrl+Shift+G)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v12 M6 21a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z M18 9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z M18 9c0 6-12 3-12 7" /></svg>
+        <span id="scmBadge" class="activity-badge" hidden></span>
+      </button>
+      <button type="button" id="arrangeApps" class="activity" aria-pressed="false" aria-label="Arrange apps" title="Arrange apps: drag them where you want" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18 M3 12h18 M9 6l3-3 3 3 M9 18l3 3 3-3 M6 9l-3 3 3 3 M18 9l3 3-3 3" /></svg>
+      </button>
+      <button type="button" id="taskbarToggle" class="activity taskbar-toggle" aria-expanded="false" aria-controls="taskbar" aria-label="Connected apps">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+      </button>
+      <div id="taskbar" class="taskbar" role="group" aria-label="Connected apps" hidden>
+        <button type="button" id="taskbarEmpty" class="task task-add" aria-label="Connect an app" title="Connect an app" hidden>+</button>
+      </div>
+    </nav>
+
+    <!-- Left side panel: Explorer, Bridges or Source control -->
+    <aside id="sidebar" class="sidebar" aria-label="Side panel">
+
+      <section id="viewExplorer" class="view" aria-labelledby="explorerHeading" hidden>
+        <header class="view-head">
+          <h2 id="explorerHeading" class="view-title">Explorer</h2>
+          <div class="view-actions">
+            <button type="button" id="explorerNew" class="icon-button" aria-label="New file, folder or project" title="New file, folder or project" aria-haspopup="menu">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14 M5 12h14" /></svg>
+            </button>
+            <button type="button" id="explorerUp" class="icon-button" aria-label="Open parent folder" title="Parent folder">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5 M6 11l6-6 6 6" /></svg>
+            </button>
+            <button type="button" id="explorerRefresh" class="icon-button" aria-label="Refresh folder" title="Refresh">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7 M20 4v5h-5" /></svg>
+            </button>
+          </div>
+        </header>
+        <form id="folderForm" class="folder-form">
+          <label class="visually-hidden" for="folderPath">Folder path</label>
+          <input id="folderPath" spellcheck="false" autocomplete="off" placeholder="Folder path" />
+          <button type="button" id="folderChoose" class="button">Choose…</button>
+        </form>
+        <div class="file-search">
+          <label class="visually-hidden" for="fileSearch">Search in files</label>
+          <input id="fileSearch" type="search" spellcheck="false" autocomplete="off" placeholder="Search names and text" />
+        </div>
+        <p id="explorerError" class="inline-error" role="alert" hidden></p>
+        <div class="fold fold-files">
+          <button type="button" id="filesFold" class="fold-head" aria-controls="filesBody"><span class="tree-twisty" aria-hidden="true">▶</span><span id="filesName">Files</span></button>
+          <div id="filesBody" class="fold-body">
+            <ul id="fileTree" class="tree" aria-label="Files"></ul>
+            <ul id="fileResults" class="tree" aria-label="Files found" hidden></ul>
+            <div id="explorerEmpty" class="empty" hidden>
+              <p class="empty-title">No folder open</p>
+              <p>Click Choose to open your project folder, or make a new project in the File menu. Pick a file to see what is in it, run it or open it in its app.</p>
+            </div>
+          </div>
+        </div>
+        <section id="fileCard" class="file-card" aria-label="Selected file" hidden></section>
+        <div class="fold">
+          <button type="button" id="outlineFold" class="fold-head" aria-controls="outlineList"><span class="tree-twisty" aria-hidden="true">▶</span>Outline</button>
+          <ul id="outlineList" class="tree fold-body" aria-label="What is in the file"></ul>
+        </div>
+        <div class="fold">
+          <button type="button" id="timelineFold" class="fold-head" aria-controls="timelineList"><span class="tree-twisty" aria-hidden="true">▶</span>Timeline</button>
+          <ul id="timelineList" class="tree fold-body" aria-label="Versions of the file"></ul>
+        </div>
+      </section>
+
+      <section id="viewBridges" class="view" aria-labelledby="bridgesHeading" hidden>
+        <header class="view-head">
+          <h2 id="bridgesHeading" class="view-title">Bridges</h2>
+          <span id="bridgeCount" class="view-count"></span>
+        </header>
+        <div class="field-picker">
+          <label for="fieldSelect">Field</label>
+          <select id="fieldSelect" title="The AI is told this field. Its bridges are listed first."></select>
+        </div>
+        <div class="filter">
+          <label class="visually-hidden" for="bridgeFilter">Filter bridges</label>
+          <input id="bridgeFilter" type="search" placeholder="Filter by name" autocomplete="off" spellcheck="false" />
+        </div>
+        <div class="bridge-found">
+          <div id="bridgeTabs" class="segmented segmented-2" role="radiogroup" aria-label="Which bridges to show">
+            <button type="button" role="radio" data-tab="found">Connections found</button>
+            <button type="button" role="radio" data-tab="missing">Not on this computer</button>
+          </div>
+          <p class="bridge-scan-line">
+            <span id="bridgeScanText" class="hint" role="status">Looking for apps on this computer…</span>
+            <button type="button" id="bridgeScan" class="text-button">Scan again</button>
+          </p>
+        </div>
+        <div id="toolList" class="tool-groups"></div>
+        <p id="bridgeNoMatch" class="hint" hidden>No bridge matches that name.</p>
+      </section>
+      <section id="viewScm" class="view" aria-labelledby="scmHeading" hidden>
+        <header class="view-head">
+          <h2 id="scmHeading" class="view-title">Source control</h2>
+          <div class="view-actions">
+            <button type="button" id="scmRefresh" class="icon-button" aria-label="Refresh source control" title="Refresh">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7 M20 4v5h-5" /></svg>
+            </button>
+          </div>
+        </header>
+        <p id="scmBranch" class="scm-branch"></p>
+        <div id="scmBody" class="scm-body"></div>
+      </section>
+
+      <div class="resizer resizer-v" data-panel="sidebar" role="separator" aria-orientation="vertical" aria-label="Resize side panel" aria-controls="sidebar" tabindex="0"></div>
+    </aside>
+
+    <!-- Workspace: drawing sheets, then the activity log panel -->
+    <main id="stage" class="stage" tabindex="-1">
+      <div class="stage-backdrop" aria-hidden="true">
+        <span class="stage-mark"><img class="brand-mark" src="logo.svg" alt=""></span>
+      </div>
+      <section id="editorView" class="editor" aria-label="Text editor" hidden>
+        <header class="editor-head">
+          <div id="editorTabs" class="editor-tabs" role="tablist" aria-label="Open files"></div>
+          <button type="button" id="editorFindOpen" class="icon-button" aria-label="Find and replace" title="Find and replace">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13z M15.5 15.5L20 20" /></svg>
+          </button>
+          <button type="button" id="editorSave" class="button">Save</button>
+        </header>
+        <form id="editorFind" class="editor-find" hidden>
+          <input id="findText" type="text" aria-label="Find" placeholder="Find" spellcheck="false" autocomplete="off">
+          <button type="button" id="findBack" class="button">Back</button>
+          <button type="button" id="findNext" class="button">Next</button>
+          <input id="replaceText" type="text" aria-label="Replace with" placeholder="Replace with" spellcheck="false" autocomplete="off">
+          <button type="button" id="replaceOne" class="button">Replace</button>
+          <button type="button" id="replaceEvery" class="button">All</button>
+          <label class="conn-check"><input id="findCase" type="checkbox"> Match capitals</label>
+          <span id="findCount" class="hint" role="status"></span>
+          <button type="button" id="findClose" class="chip-x" aria-label="Close find">×</button>
+        </form>
+        <div class="editor-main">
+          <pre id="editorLines" class="editor-lines" aria-hidden="true"></pre>
+          <div id="editorBody" class="editor-body"><div id="editorBand" class="editor-band" hidden></div></div>
+        </div>
+        <footer class="editor-foot"><span id="editorWhere"></span></footer>
+        <div id="editorEdge" class="resizer resizer-v" role="separator" aria-orientation="vertical" aria-label="Resize the editor" tabindex="0"></div>
+      </section>
+      <div class="sheets-area">
+        <div id="sheets" class="sheets"></div>
+        <div id="dropMark" class="drop-mark" hidden></div>
+        <section id="diffView" class="diff-view" aria-labelledby="diffTitle" hidden>
+          <header class="diff-head">
+            <h2 id="diffTitle" class="view-title"></h2>
+            <span id="diffPath" class="diff-path"></span>
+            <span id="diffKind" class="pill" hidden></span>
+            <span id="diffActions" class="diff-actions"></span>
+            <button type="button" id="diffClose" class="icon-button" aria-label="Close diff" title="Close (Esc)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12 M18 6L6 18" /></svg>
+            </button>
+          </header>
+          <div id="diffBody" class="diff-body" tabindex="0"></div>
+        </section>
+      </div>
+
+      <section id="logPanel" class="log" aria-label="Bottom panel">
+        <div class="resizer resizer-h" data-panel="log" role="separator" aria-orientation="horizontal" aria-label="Resize bottom panel" aria-controls="logPanel" tabindex="0"></div>
+        <header class="log-header">
+          <div class="panel-tabs" role="tablist" aria-label="Bottom panel">
+            <button type="button" role="tab" id="tabTerminal" data-tab="terminal" aria-controls="terminalPane" aria-selected="true">Terminal</button>
+            <button type="button" role="tab" id="tabOutput" data-tab="output" aria-controls="outputPane" aria-selected="false">Output</button>
+            <button type="button" role="tab" id="tabConnections" data-tab="connections" aria-controls="connPane" aria-selected="false">Connections</button>
+            <button type="button" role="tab" id="tabFormulas" data-tab="formulas" aria-controls="formulaPane" aria-selected="false">Formulas</button>
+            <button type="button" role="tab" id="tabLog" data-tab="log" aria-controls="logPane" aria-selected="false">Activity log</button>
+          </div>
+          <div id="termList" class="term-list" role="tablist" aria-label="Open terminals"></div>
+          <div class="view-actions">
+            <button type="button" id="termNew" class="icon-button" aria-label="New terminal" title="New terminal (Ctrl+Shift+`)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14 M5 12h14" /></svg>
+            </button>
+            <button type="button" id="termKill" class="icon-button" aria-label="Close this terminal" title="Close this terminal (ends its shell)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14 M10 7V4h4v3 M7 7l1 13h8l1-13" /></svg>
+            </button>
+            <button type="button" id="connNew" class="icon-button" aria-label="New connection" title="New connection">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14 M5 12h14" /></svg>
+            </button>
+            <button type="button" id="logClear" class="text-button">Clear</button>
+            <button type="button" id="logClose" class="icon-button" aria-label="Hide bottom panel" title="Hide (Ctrl+J)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12 M18 6L6 18" /></svg>
+            </button>
+          </div>
+        </header>
+        <div id="terminalPane" class="term-pane" role="tabpanel" aria-labelledby="tabTerminal">
+          <div id="termHost" class="term-host"></div>
+          <p id="termError" class="inline-error term-error" role="alert" hidden></p>
+        </div>
+        <div id="outputPane" class="log-pane" role="tabpanel" aria-labelledby="tabOutput" hidden>
+          <div id="outputBody" class="run-output"></div>
+        </div>
+        <div id="connPane" class="log-pane" role="tabpanel" aria-labelledby="tabConnections" hidden>
+          <div class="conn-scroll">
+            <div id="connMap" class="conn-map" aria-label="Connected apps"></div>
+            <div id="connDetail" class="conn-detail"></div>
+            <div id="connEmpty">
+              <p class="hint">Drag from one app to another to connect them. Then they work on the same thing: save code in one and it runs in the others, or change a part and it changes there too.</p>
+              <button type="button" id="connEmptyNew" class="button primary">New connection</button>
+            </div>
+          </div>
+        </div>
+        <div id="formulaPane" class="log-pane" role="tabpanel" aria-labelledby="tabFormulas" hidden>
+          <div id="formulaLine" class="formula-bar formula-line" role="group" aria-labelledby="formulaLineName" hidden>
+            <span id="formulaLineName"></span>
+            <button type="button" id="formulaLineUse" class="button primary">Use on this line</button>
+            <button type="button" id="formulaLineBack" class="button">Back to connections</button>
+            <span id="formulaLineWay" class="hint"></span>
+            <span id="formulaLineWhy" class="hint" role="status"></span>
+          </div>
+          <div class="formula-bar">
+            <label for="formulaApp">For</label>
+            <select id="formulaApp"></select>
+            <button type="button" id="formulaSend" class="button primary">Send</button>
+            <button type="button" id="formulaTest" class="button">Test</button>
+            <button type="button" id="formulaFile" class="button">Save file</button>
+            <button type="button" id="formulaTake" class="button">Take formulas from a file</button>
+            <button type="button" id="formulaTry" class="button" title="Makes a small box in Blender or FreeCAD that follows three formulas">Try an example</button>
+            <span id="formulaTimeRow" class="formula-time" hidden><label for="formulaTime">at t =</label><input id="formulaTime" type="text" inputmode="decimal" autocomplete="off" value="0" /> s</span>
+          </div>
+          <p id="formulaHint" class="hint"></p>
+          <div class="formula-bar">
+            <label for="packPick">Skill pack</label>
+            <select id="packPick"></select>
+            <button type="button" id="packAdd" class="button" hidden>Put in the sheet</button>
+            <span id="packAbout" class="hint"></span>
+          </div>
+          <div id="packForm" class="pack-form" role="group" aria-label="Settings of the skill pack" hidden></div>
+          <div class="formula-main">
+            <div class="formula-left">
+              <textarea id="formulaSheet" spellcheck="false" autocomplete="off" aria-label="Formulas, one a line" placeholder="reach = arm_length * cos(angle) in mm"></textarea>
+              <button type="button" id="formulaExample" class="text-button">Put in example formulas</button>
+            </div>
+            <div id="formulaRows" class="formula-rows" tabindex="0" role="region" aria-label="Results"></div>
+          </div>
+          <p id="formulaSays" class="formula-says" role="status"></p>
+          <div id="formulaNext" class="formula-next" role="group" aria-labelledby="formulaNextTitle" hidden>
+            <strong id="formulaNextTitle"></strong>
+            <label id="formulaNextFor">Formula <select id="formulaNextName"></select></label>
+            <ol id="formulaNextSteps"></ol>
+            <span id="formulaNextCode" class="formula-code"><code id="formulaNextText"></code><button type="button" id="formulaNextCopy" class="button">Copy</button></span>
+          </div>
+          <div class="formula-bar">
+            <label for="formulaMaterial">Material</label>
+            <select id="formulaMaterial"></select>
+            <button type="button" id="formulaGive" class="button">Give to the part</button>
+            <button type="button" id="formulaMeasure" class="button">Measure the part</button>
+            <button type="button" id="formulaCopy" class="button">Copy for CalculiX</button>
+            <span id="formulaFacts" class="hint"></span>
+          </div>
+        </div>
+        <div id="logPane" class="log-pane" role="tabpanel" aria-labelledby="tabLog" hidden>
+          <ol id="activityLog" class="log-list" aria-live="polite"></ol>
+          <p id="logEmpty" class="hint">Connections, mode changes and AI requests appear here.</p>
+        </div>
+      </section>
+    </main>
+
+    <!-- AI side panel (collapse from the top bar, View menu or Ctrl+Shift+A) -->
+    <aside id="assistant" class="assistant" aria-labelledby="aiHeading">
+      <div class="resizer resizer-v" data-panel="assistant" role="separator" aria-orientation="vertical" aria-label="Resize AI assistant" aria-controls="assistant" tabindex="0"></div>
+      <div class="assistant-inner">
+      <header class="view-head">
+        <h2 id="aiHeading" class="view-title">AI assistant</h2>
+        <div class="view-actions">
+          <span id="keyBadge" class="pill">Not set up</span>
+          <button type="button" id="aiCustomize" class="icon-button" aria-label="Customize the AI: skills, instructions, prompts, plugins" aria-expanded="false" aria-controls="customize" title="Customize: skills, instructions, prompts, plugins">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10 M18 7h2 M4 17h4 M12 17h8 M16 5v4 M10 15v4" /></svg>
+          </button>
+          <button type="button" id="aiHistory" class="icon-button" aria-label="All sessions" aria-expanded="false" aria-controls="sessionList" title="All sessions">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h.01 M4 12h.01 M4 18h.01 M9 6h11 M9 12h11 M9 18h11" /></svg>
+          </button>
+          <button type="button" id="aiNew" class="icon-button" aria-label="New session" title="New session in its own tab">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+          </button>
+          <button type="button" id="aiClose" class="icon-button" aria-label="Hide AI assistant" title="Hide (Ctrl+Shift+A)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12 M18 6L6 18" /></svg>
+          </button>
+        </div>
+      </header>
+
+      <div id="sessionTabs" class="session-tabs" role="tablist" aria-label="Open sessions"></div>
+
+      <details id="providerCard" class="provider">
+        <summary>
+          <span class="provider-line">Provider: <span id="providerSummary">not set</span></span>
+          <span class="provider-line">Model: <span id="modelSummary">not set</span></span>
+          <span class="provider-edit">Edit</span>
+        </summary>
+        <form id="settingsForm" class="settings" novalidate>
+          <div id="aiSource" class="segmented segmented-2" role="radiogroup" aria-label="Where the model runs">
+            <button type="button" role="radio" data-source="local" aria-checked="true">On this computer</button>
+            <button type="button" role="radio" data-source="online" aria-checked="false">Online with a key</button>
+          </div>
+
+          <div id="localPane" class="pane">
+            <div class="row">
+              <button type="button" id="scanModels" class="button">Find local models</button>
+              <span id="scanStatus" class="hint" aria-live="polite"></span>
+            </div>
+            <div id="localList" class="model-list" role="radiogroup" aria-label="Local models"></div>
+          </div>
+
+          <div id="onlinePane" class="pane" hidden>
+            <label for="aiApiKey">API key</label>
+            <input id="aiApiKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your key" />
+            <p id="keyHint" class="hint" aria-live="polite">The key goes to your system keychain, never to a file.</p>
+            <label for="aiProvider">Provider</label>
+            <select id="aiProvider"></select>
+            <div class="row">
+              <label for="aiModel">Model</label>
+              <button type="button" id="loadModels" class="text-button">Load models</button>
+            </div>
+            <input id="aiModel" list="aiModelList" autocomplete="off" spellcheck="false" placeholder="Model name" />
+            <datalist id="aiModelList"></datalist>
+            <details id="addressBox" class="advanced">
+              <summary>Server address</summary>
+              <input id="aiBaseUrl" autocomplete="off" spellcheck="false" aria-label="Server address" />
+            </details>
+            <div class="row">
+              <button type="submit" class="button primary">Use this model</button>
+              <button type="button" id="forgetKey" class="text-button" hidden>Forget saved key</button>
+            </div>
+          </div>
+        </form>
+      </details>
+
+      <section id="customize" class="customize" aria-labelledby="customizeHeading" hidden>
+        <header class="customize-head">
+          <h3 id="customizeHeading" class="subhead">Customize</h3>
+          <span id="customCount" class="view-count"></span>
+          <button type="button" id="customRefresh" class="icon-button" aria-label="Look again for skills and instructions" title="Look again">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7 M20 4v5h-5" /></svg>
+          </button>
+          <button type="button" id="customDone" class="button">Done</button>
+        </header>
+        <p class="hint customize-intro">Skills, instructions and prompts from Taricha, this folder, Claude Code, VS Code and Cursor. Turned on, their text goes to the model with each message. Nothing runs.</p>
+        <div class="filter">
+          <label class="visually-hidden" for="customSearch">Find skills, prompts and instructions</label>
+          <input id="customSearch" type="search" placeholder="Find skills, prompts, instructions" autocomplete="off" spellcheck="false" />
+        </div>
+        <div id="customKinds" class="segmented segmented-5" role="radiogroup" aria-label="Show">
+          <button type="button" role="radio" data-kind="all" aria-checked="true">All</button>
+          <button type="button" role="radio" data-kind="skill" aria-checked="false">Skills</button>
+          <button type="button" role="radio" data-kind="instructions" aria-checked="false">Rules</button>
+          <button type="button" role="radio" data-kind="prompt" aria-checked="false">Prompts</button>
+          <button type="button" role="radio" data-kind="plugin" aria-checked="false">Plugins</button>
+        </div>
+        <div id="customList" class="custom-list"></div>
+        <div class="customize-foot">
+          <button type="button" id="customNew" class="button" aria-expanded="false" aria-controls="customForm">New skill</button>
+          <button type="button" id="customPluginOpen" class="button" aria-expanded="false" aria-controls="customPluginForm">Add plugin</button>
+        </div>
+        <form id="customForm" class="custom-form" hidden>
+          <div class="field-row">
+            <label for="customKind">Type</label>
+            <select id="customKind">
+              <option value="skill">Skill: know-how used when it fits</option>
+              <option value="instructions">Rule: always followed while on</option>
+              <option value="prompt">Prompt: a request you run with /name</option>
+            </select>
+          </div>
+          <label for="customName">Name</label>
+          <input id="customName" autocomplete="off" spellcheck="false" placeholder="pcb-review" />
+          <label for="customDesc">When to use it</label>
+          <input id="customDesc" autocomplete="off" placeholder="Review a KiCad board for clearance and stack-up problems" />
+          <label for="customBody">What the model should know or do</label>
+          <textarea id="customBody" rows="6" placeholder="Check trace clearance against the fab's minimum, then..."></textarea>
+          <p id="customFormError" class="inline-error" role="alert" hidden></p>
+          <div class="row"><button type="submit" class="button primary">Save</button><button type="button" id="customCancel" class="button">Cancel</button></div>
+        </form>
+        <form id="customPluginForm" class="custom-form" hidden>
+          <label for="customPluginPath">Plugin folder</label>
+          <input id="customPluginPath" autocomplete="off" spellcheck="false" placeholder="/home/you/plugins/pcb-tools" />
+          <p class="hint">A folder with skills/, commands/, prompts/ or instructions/ (a Claude Code plugin works). Taricha copies its Markdown files only.</p>
+          <p id="customPluginError" class="inline-error" role="alert" hidden></p>
+          <div class="row"><button type="submit" class="button primary">Add</button><button type="button" id="customPluginCancel" class="button">Cancel</button></div>
+        </form>
+      </section>
+
+      <div id="customChips" class="chips custom-chips" aria-label="Customizations on in this chat"></div>
+      <div id="contextChips" class="chips" aria-label="Context sent with your question"></div>
+
+      <section id="sessionList" class="session-list" aria-label="All sessions" hidden></section>
+
+      <div id="aiMessages" class="messages" role="tabpanel" aria-label="Chat" aria-live="polite">
+        <p id="aiEmpty" class="hint">Ask about the tools you have connected. A tool's context goes with your question only while its chip is on.</p>
+      </div>
+
+      <div id="aiSlow" class="slow-note" role="status" hidden></div>
+      <form id="aiForm" class="composer">
+        <ul id="aiAttachments" class="attachments" aria-label="Attached files" hidden></ul>
+        <label class="visually-hidden" for="aiInput">Message</label>
+        <textarea id="aiInput" rows="1" placeholder="Ask about your tools" autocomplete="off"></textarea>
+        <div class="composer-row">
+          <button type="button" id="aiAttach" class="icon-round" aria-label="Attach files" title="Attach PDFs, images or text files">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+          <button type="button" id="aiAct" class="think-toggle" aria-pressed="false" title="Off: the AI only answers. On: it can also suggest changes to formulas, parts in Blender and FreeCAD, and files of your project. Nothing happens until you click Allow.">Make changes</button>
+          <button type="button" id="aiThink" class="think-toggle" aria-pressed="false" title="Off: the answer starts at once. On: the model thinks first, which can take minutes on this computer.">Think first</button>
+          <input type="file" id="aiFile" multiple hidden
+            accept=".pdf,image/png,image/jpeg,image/webp,image/gif,.txt,.md,.csv,.json,.xml,.svg,.toml,.yaml,.yml,.ini,.log,.py,.rs,.ts,.js,.html,.css,.c,.cpp,.h,.java,.cs,.dxf,.ifc,.step,.stp,.gcode,.kicad_pcb" />
+          <button type="submit" id="aiSend" class="send-round" aria-label="Send message" disabled>
+            <svg class="i-send" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+            <svg class="i-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg>
+          </button>
+        </div>
+      </form>
+      <p id="aiStreamStatus" class="visually-hidden" aria-live="polite"></p>
+      </div>
+    </aside>
+
+
+    <!-- Status bar -->
+    <footer class="statusbar">
+      <div class="status-group">
+        <span id="statusTools"></span>
+        <span id="statusFolder" class="status-path"></span>
+      </div>
+      <div class="status-group">
+        <span id="statusText" role="status"></span>
+        <span id="statusField"></span>
+        <span id="statusCapture">Screen capture: off</span>
+        <span id="statusHub">Bridge hub: starting</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Help dialogs -->
+  <dialog id="helpDialog" class="dialog help-dialog" aria-labelledby="helpTitle">
+    <header>
+      <h2 id="helpTitle">How to use Taricha</h2>
+      <form method="dialog"><button class="button">Close</button></form>
+    </header>
+    <div class="help-body">
+      <nav id="helpNav" aria-label="Help topics">
+        <button type="button" data-topic="start">Getting started</button>
+        <button type="button" data-topic="apps">Apps and bridges</button>
+        <button type="button" data-topic="workspace">Arrange apps</button>
+        <button type="button" data-topic="connections">Connect apps to each other</button>
+        <button type="button" data-topic="formulas">Formulas and materials</button>
+        <button type="button" data-topic="ai">AI assistant</button>
+        <button type="button" data-topic="files">Files, runs and the terminal</button>
+        <button type="button" data-topic="editing">Edit, undo and settings</button>
+        <button type="button" data-topic="lighter">Make Taricha lighter</button>
+        <button type="button" data-topic="source">Save versions of your work</button>
+        <button type="button" data-topic="trouble">When something doesn't work</button>
+      </nav>
+      <div id="helpText" class="help-text" tabindex="0" role="region" aria-label="Help text">
+        <section id="help-start" hidden>
+          <h3>Getting started</h3>
+          <p>Taricha keeps the apps you already use, such as Blender, FreeCAD or VS Code, in one window and lets them work on the same project. Here's how to get your first app running.</p>
+          <ol>
+          <li><b>Connect an app.</b> Open Bridges on the left (Ctrl+Shift+B). Look for your app under Connections found and click Connect.</li>
+          <li><b>Decide where you want it.</b> Inside puts the app in the middle of Taricha. Outside leaves it in its own window, as you're used to.</li>
+          <li><b>Click Open.</b> Give big apps a moment. Blender can easily take 10 seconds.</li>
+          <li><b>Open your project folder.</b> Press Ctrl+O and choose it. Your files then appear on the left.</li>
+          <li><b>Link two apps when you're ready.</b> Choose New connection in the Connections menu. From then on, a change in one app shows up in the other.</li>
+          </ol>
+          <h4>Finding your way around</h4>
+          <p>Your files, the bridges and source control are on the left, and the icons at the edge switch between them. Apps you put inside appear in the middle. The AI assistant is on the right. At the bottom you have the terminal, your connections, your formulas, what programs print and a log of what happened.</p>
+          <p>If something is too small, pull the gap between two panels. Double-click the gap and the panel goes back to its usual size. Pull it far past the edge and the panel hides.</p>
+        </section>
+        <section id="help-apps" hidden>
+          <h3>Apps and bridges</h3>
+          <p>A bridge is the link between Taricha and one app. Nothing connects until you click Connect.</p>
+          <dl>
+          <dt>Connections found</dt><dd>Apps on this computer, and apps that run on the web. An orange dot means found, a filled one means connected.</dd>
+          <dt>Not on this computer</dt><dd>Apps Taricha didn't find. Install one, then click Scan again. Paid apps show a free option on their row.</dd>
+          <dt>Field</dt><dd>Choose what you work on, such as Mechanical or Video. Bridges for that field come first and the AI is told about it.</dd>
+          <dt>Connect, Open, Disconnect</dt><dd>A connected app is connected again the next time you start Taricha. Disconnect ends that.</dd>
+          </dl>
+          <h4>How an app is reached</h4>
+          <ul>
+          <li>Blender, FreeCAD, KiCad, QGIS, Krita and VS Code have a live link. Taricha sets up the add-on when you click Open.</li>
+          <li>Most solvers run as a program when you run a file.</li>
+          <li>Other apps, including all paid ones, work through their files.</li>
+          <li>Penpot opens in the web browser you have, in a window of its own. So does Figma, unless you have its app.</li>
+          </ul>
+          <h4>Open an app again</h4>
+          <p>Click the arrow in the bar on the left to show an icon for each connected app. Click an icon to open the app or bring it back. If it's already open, you get a menu with its windows, New window inside and New window outside. If the app has windows on your desktop, the menu lists them too, so you can put one inside.</p>
+          <p>You can also drag a window in. Take a connected app's window by its title bar and let it go over the middle of Taricha. Taricha asks if you want to put it inside. This is handy when the same app is open twice on your desktop, because you choose which window goes in.</p>
+        </section>
+        <section id="help-workspace" hidden>
+          <h3>Arrange apps</h3>
+          <p>Apps you put inside are the real apps. Click, type and use their menus as usual. This works on Windows only. On a Mac or on Linux, apps open in their own windows.</p>
+          <dl>
+          <dt>Resize</dt><dd>Pull an edge or a corner. It lights up orange.</dd>
+          <dt>Move</dt><dd>Drag the app by its own title bar.</dd>
+          <dt>Bring to the top</dt><dd>Click the app. If you can't see it, click its icon on the left.</dd>
+          <dt>Minimize, maximize, close</dt><dd>Use the app's own buttons at its top right.</dd>
+          <dt>Arrange</dt><dd>Click the arrows icon on the left to drag apps by any part of them. The arrow keys move the selected app, and Shift with an arrow key resizes it. Press Esc when you're done.</dd>
+          </dl>
+          <h4>Two ways to resize</h4>
+          <p>Choose one in the Edit menu, under When you resize an app.</p>
+          <ul>
+          <li><b>The other apps keep their size.</b> One app fills the workspace. When you open a second one, each gets its own half. Pull an edge of one and the other stays as it is. Apps can also lie over each other, like on your desktop.</li>
+          <li><b>The other apps grow or shrink.</b> The apps fill the workspace together. Pull the gap between two apps, or double-click it to make them equal. To change their order, drop an app on the side of another one.</li>
+          </ul>
+          <p>An app stays set to Inside when you close it. It opens inside the next time too, also when you start it from the Start menu. Click Outside on an app's row to take it out of Taricha. Its window then opens in the middle of your desktop at a medium size. When you minimize Taricha, the apps inside go down with it and come back when you open it again. When you close Taricha, every app inside goes to your desktop. If there are several, they open side by side so you can see them all. They stay open, and nothing in them is lost.</p>
+          <h4>What opens when Taricha starts</h4>
+          <p>Choose one in the Edit menu, under When Taricha starts. It counts from the next time you open Taricha.</p>
+          <ul>
+          <li><b>Open the apps from last time.</b> The apps you had inside when you closed Taricha come back to their places. If you closed one of them in the meantime, Taricha starts it again. Only the app itself opens, so open your file in it as usual.</li>
+          <li><b>Start with an empty workspace.</b> No app comes in by itself. Apps that are still open stay on your desktop until you click Open on their row.</li>
+          </ul>
+        </section>
+        <section id="help-connections" hidden>
+          <h3>Connect apps to each other</h3>
+          <p>Say you write a script in VS Code and want to see the result in Blender. Normally you'd save it, switch to Blender, load the script and run it, every single time. With a connection you just save, and Blender runs it.</p>
+          <p>It works with models too. Connect Blender to FreeCAD, and a part you change in one changes in the other.</p>
+          <h4>Make a connection</h4>
+          <ol>
+          <li>Choose New connection in the Connections menu.</li>
+          <li>Under Work in, choose the app where you make your changes. Under Runs or shows in, choose the app that should follow along.</li>
+          <li>Pick the file or the parts to pass on. The dialog tells you what will happen before you save.</li>
+          <li>Click Save and start. Now work as usual and save your file when you want to see the change.</li>
+          </ol>
+          <p>No script yet? Choose Blender as the app that runs it and click Make an example: a robot arm. You get a small arm that moves, and you can change the code to see what happens.</p>
+          <h4>The picture with the lines</h4>
+          <p>The Connections tab draws your apps as points and your connections as lines. To link two apps, drag from the + on one to the other. Click a line to open its panel. There you start or stop it and choose which files, parts and formulas go along. Under More options you send things one way or both ways, set the whole shape at once, send formulas you made in an app, or cut the line. You can drag the apps around to tidy the picture, or let Tidy up the shape do it.</p>
+          <h4>Make things move</h4>
+          <p>If your Python script has a function called <code>update(t)</code>, the app keeps calling it while the connection runs, and <code>t</code> is the time in seconds. Write <code>control("Speed", 1, 0, 10)</code> in the script and you get a slider in Taricha that starts at 1 and goes from 0 to 10. When you like the movement, Save motion saves it as an animation and a table.</p>
+          <p>Connections don't start by themselves. After you open Taricha again, click Start on the ones you need.</p>
+        </section>
+        <section id="help-formulas" hidden>
+          <h3>Formulas and materials</h3>
+          <p>The Formulas tab has a text box where you write down the numbers of your project, once, for all your apps.</p>
+          <p>Think of a robot arm. Its length matters in Blender, in FreeCAD and in your weight calculation. Type 500 mm in three places and sooner or later you'll forget to change one of them. Write it in the box instead, and there's only one number to change.</p>
+          <h4>See it work first</h4>
+          <p>Open Blender or FreeCAD, then click Try an example in the Formulas tab. You get a box in the app and three formulas in the sheet. Change the number of <code>box_length</code>: the box follows, and its width stays half its length. You can delete the box and the three lines when you're done.</p>
+          <h4>Write your first formula</h4>
+          <p>Each line is a name, an equals sign, and a number or a sum:</p>
+          <pre>arm_length = 500 mm
+angle = 60 deg
+reach = arm_length * cos(angle) in mm
+thickness = 20 mm
+weight = arm_length * thickness^2 * steel.density in kg</pre>
+          <p>The results show up beside the box while you type. Here the reach is 250 mm and the weight 1.57 kg. Change <code>arm_length</code> to 600 mm and both follow.</p>
+          <ul>
+          <li>Always write the unit. You can mix them, for example mm in one line and inches in the next, and Taricha converts them.</li>
+          <li>End a line with <code>in mm</code> or <code>in kg</code> to choose the unit of the result.</li>
+          <li><code>rpm</code> counts the angle and <code>Hz</code> counts whole turns. To get turns, divide by one turn: <code>3000 rpm / (1 rev) in Hz</code> gives 50 Hz.</li>
+          <li>The order of the lines doesn't matter. A formula can use a name from further down.</li>
+          <li>You can use + - * / and ^, and functions such as sin, cos, sqrt, min and max.</li>
+          <li>Anything after a # is a note to yourself.</li>
+          <li>If you add metres to kilograms by mistake, that line shows an error instead of a wrong number.</li>
+          </ul>
+          <h4>Get the numbers into your apps</h4>
+          <p>Choose the app next to For, then click Send. This is live in three apps, as long as they're open:</p>
+          <dl>
+          <dt>Blender</dt><dd>You get an empty object called Formulas, with your numbers as its custom properties. Lengths are in metres and angles in radians.</dd>
+          <dt>FreeCAD</dt><dd>You get a spreadsheet called Formulas. In a sketch or a part, write <code>Formulas.arm_length</code> where you'd normally type the length. For an angle, add <code>* 1 rad</code> after the name, or FreeCAD reads it as degrees.</dd>
+          <dt>QGIS</dt><dd>Your numbers become project variables. Write <code>@arm_length</code> in an expression.</dd>
+          </dl>
+          <p>Sending the numbers doesn't change your model by itself. A part only follows a number if you use that number for its size. After you click Send, the tab shows you how under Next: which number to click in the app and what to paste there. Choose another formula in that list to get the text for it. Once your part uses the number, it changes along with the text box. If you change a plain number in the app, it changes in the box too.</p>
+          <p>For any other app, click Save file. You get a file that app can use, in its own language or as a table, and Next shows how to use it there. That one doesn't update itself, so save it again after a change.</p>
+          <h4>Formulas you already have</h4>
+          <p>You don't have to type everything again. Pick a script in Explorer and click Take formulas from a file. Or click a line in the Connections tab and open More options and tick the box that starts with Send the formulas. Then the formulas in your script or app go along the line and appear in the box too.</p>
+          <p>To send only some of your formulas along a line, use Choose formulas in that same panel.</p>
+          <h4>The other buttons</h4>
+          <dl>
+          <dt>Test</dt><dd>Runs your formulas in a real program and tells you if it gets the same results.</dd>
+          <dt>at t =</dt><dd>For formulas that change with time. Write <code>t</code> in a formula and this is the moment, in seconds, that you see the result for.</dd>
+          <dt>Skill pack</dt><dd>Fills in ready-made formulas for a field, such as a beam, a shaft or solar panels. Choose one, change the settings and click Put in the sheet.</dd>
+          </dl>
+          <h4>Materials</h4>
+          <p>Choose a material to see how heavy, stiff and strong it is. In a formula, write its name and what you need, such as <code>steel.density</code>. With a part selected in Blender or FreeCAD, Give to the part puts the material on it, and Measure the part puts its size and volume in the box.</p>
+          <p>These are typical values at room temperature. If someone's safety depends on it, use the data sheet from your supplier.</p>
+        </section>
+        <section id="help-ai" hidden>
+          <h3>AI assistant</h3>
+          <h4>Set it up</h4>
+          <dl>
+          <dt>On this computer</dt><dd>Free, and nothing leaves your computer. Start an app such as Ollama or LM Studio, click Find local models and choose one.</dd>
+          <dt>Online with a key</dt><dd>Paste your API key, load the models and choose one. Your provider may charge you for it.</dd>
+          </dl>
+          <h4>Use it</h4>
+          <ul>
+          <li>Press Enter to send and Shift+Enter for a new line. The square button stops an answer.</li>
+          <li>Use + to attach PDFs, pictures and text files.</li>
+          <li>Think first, in the message box, is there for models on this computer. Leave it off and the answer starts within seconds. Turn it on for a hard question: the model reasons first, and that can take minutes. Some models, such as qwen3:4b, always reason first, whatever you choose here. Taricha then offers a quicker model you already have, above the message box.</li>
+          <li>The model's thinking never stands in the answer. While it thinks you see a button, Thinking, with an arrow. Click it to read along, and click again to close it. After the answer it stays there.</li>
+          <li>Each session has its own tab. Closing a tab keeps the session, and All sessions finds it again.</li>
+          <li>The chips above the chat show which apps the AI is told about. Close one to keep that app out. It comes back when you click Open for that app in Bridges.</li>
+          <li>Customize (the sliders button) turns on skills, rules and plugins. Type / in the message box to use a prompt. A plugin's prompts work while that plugin is on.</li>
+          </ul>
+          <h4>Let it change things</h4>
+          <p>Turn on Make changes, below the message box, and say what you want: "add a red ball with a radius of 1 m on the cube", "make the box 50 cm long", "in notes.md, change oak to pine". The AI can change formulas, parts in Blender and FreeCAD, and text files of the open project.</p>
+          <ul>
+          <li>Not sure what it can reach? Ask "what can you do". It depends on which apps and which folder are open.</li>
+          <li>Each change waits on a card that shows all of it. Nothing happens until you click Allow. Click Don't allow and it's gone.</li>
+          <li>Undo stands beside what was done. For parts, press Ctrl+Z in the app itself.</li>
+          <li>Simple requests, like the first two above, are done without the AI, so the card comes at once. Name the part and say the size with its unit.</li>
+          <li>When nothing else will do, the AI writes code for an app. Code can do anything you can do on this computer, so allow it only when you understand it.</li>
+          <li>While it's on, your formulas, the parts in the apps on the chips and the names of your project's files go along with your message. With a model on this computer they stay here.</li>
+          <li>Open the folder of one project first. In your whole user folder the AI gets no files.</li>
+          </ul>
+          <p>The AI can't delete files, start connections, run your files or type in your terminal. Only you can. A small model on a laptop makes mistakes, so read the card.</p>
+        </section>
+        <section id="help-files" hidden>
+          <h3>Files, runs and the terminal</h3>
+          <dl>
+          <dt>Open a folder</dt><dd>Press Ctrl+O, click your way to your project folder and click Open this folder. The last ones you worked in are in the File menu.</dd>
+          <dt>Start a new project</dt><dd>Choose New project in the File menu and give it a name. You get a folder with places for models, code, drawings and exports.</dd>
+          <dt>Make a file</dt><dd>Press Ctrl+N. Pick an empty file, or one that is ready to use, such as a cube that turns in Blender or a board outline for KiCad.</dd>
+          <dt>Bring files in</dt><dd>Choose Add files and pick them. Taricha copies them, so the originals stay where they are. In the installed app you can also drag them from your desktop onto the file list.</dd>
+          <dt>Rename, copy or delete</dt><dd>Right-click a file or folder. F2 renames and Delete deletes. Deleted files go to the recycle bin, so you can get them back.</dd>
+          <dt>Work on several files</dt><dd>Hold Ctrl and click each one, or click the first and hold Shift for the last. Then delete, copy, cut or convert them together. To move files, press Ctrl+X, click a folder and press Ctrl+V.</dd>
+          <dt>Find something</dt><dd>Press Ctrl+Shift+F and type. It looks at names first, then at the text inside files up to 2 MB.</dd>
+          <dt>Look at a file</dt><dd>Click it. A card under the list says what's in it, such as its size, parts or layers.</dd>
+          <dt>Run or convert it</dt><dd>The card has a button for each thing your apps can do with the file, such as running a script or turning an STL into a STEP. For only the file types you can get, right-click the file and choose Convert to. New files never replace old ones.</dd>
+          <dt>Send the whole project to someone</dt><dd>Choose Pack as a ZIP in the File menu. The ZIP appears in your folder. Files that often hold passwords, such as .env, stay out, and so do folders that programs fill by themselves.</dd>
+          <dt>See the result</dt><dd>What a program prints appears in the Output tab. Stop ends it.</dd>
+          <dt>Draw a graph</dt><dd>Pick a CSV file and click Show graph.</dd>
+          <dt>Outline</dt><dd>It lists what's in the file you picked: functions in a script, headings in notes, columns in a table, layers in a drawing. Click one and the editor opens at that line.</dd>
+          <dt>Timeline</dt><dd>It shows older versions of the file: one from before each save you made here, and your commits. Click one to see what changed since, and Put this version back if you want it again. Taricha keeps up to 40 versions of a file for 60 days, on this computer only. Saves you make in another app aren't in it.</dd>
+          <dt>Terminal</dt><dd>Press Ctrl+` to open it. It starts in the folder open in Explorer.</dd>
+          </dl>
+          <p>All of this happens only when you click it. The AI can't change your files, and nothing outside the open folder is touched.</p>
+        </section>
+        <section id="help-editing" hidden>
+          <h3>Edit, undo and settings</h3>
+          <h4>Change a file here</h4>
+          <p>Double-click a script, a note or a table in the Explorer. It opens in the editor on the left of the workspace, next to your apps. A dot beside the name means you haven't saved yet, and Ctrl+S saves. If a connection uses that file, the other app gets the change as soon as you save.</p>
+          <p>When another program changed the file in the meantime, Taricha asks before it saves over that. Text you haven't saved is still there the next time you open Taricha.</p>
+          <dl>
+          <dt>Find and replace</dt><dd>Ctrl+F finds in the open file and Ctrl+H replaces. Ctrl+Shift+H replaces in all files of the project: you first see every place that would change, and you can leave files out.</dd>
+          <dt>Undo</dt><dd>Ctrl+Z takes back your last step: a new, renamed, moved or deleted file, a replace in all files, a connection you cut, or an app you moved or resized. The Edit menu says which step is next. While you type in a text box, Ctrl+Z works on the text there. Steps are forgotten when you close Taricha.</dd>
+          <dt>Search commands</dt><dd>Press Ctrl+Shift+P and type what you want, such as "zip" or "open blender". Enter does it.</dd>
+          <dt>Settings</dt><dd>Press Ctrl and the comma key. You can change the AI model, the text size, how apps resize, which apps open when Taricha starts, and whether each app opens inside Taricha or in its own window.</dd>
+          <dt>Your own shortcuts</dt><dd>Open Keyboard shortcuts in the Help menu, click the keys of a command and press the ones you'd like.</dd>
+          </dl>
+        </section>
+        <section id="help-lighter" hidden>
+          <h3>Make Taricha lighter</h3>
+          <p>If your computer gets slow or its fan gets loud while Taricha is open, try these two options. You find them in the Edit menu under Make Taricha lighter, and in Settings. They're off until you tick them. Nothing disappears when you turn them on, and you can turn them off again at any time.</p>
+          <h4>Lighter pictures of apps</h4>
+          <p>An app inside Taricha is the app's real window. Taricha also keeps a picture of it, which you see while the window can't be there, for example when a menu lies over it. Normally Taricha sends the whole picture again each time something in it changes.</p>
+          <p>With this option on, it sends only the part that changed. If one number changes in Blender, only the area around that number is sent. Taricha also checks less often on apps that are out of sight.</p>
+          <p>It works as soon as you tick it, and it helps most with two or more apps inside. Apps inside move just as smoothly with it.</p>
+          <h4>Load things when you open them</h4>
+          <p>Normally Taricha gets everything ready when it starts, also the parts you may not use that day. With this option on, these wait until you need them:</p>
+          <dl>
+          <dt>Terminal</dt><dd>Loads when you open the Terminal tab.</dd>
+          <dt>Formulas</dt><dd>Load when you open the Formulas or Connections tab, or start a connection.</dd>
+          <dt>The search for your apps</dt><dd>Starts when you open Bridges. The list there needs a moment to fill the first time.</dd>
+          <dt>Skills and plugins</dt><dd>Load when you open Customize, or with your first message to the AI if you have some turned on.</dd>
+          <dt>Showing apps inside</dt><dd>Gets ready when you open the first app.</dd>
+          </dl>
+          <p>Each of these takes a little longer the first time, and is as quick as always after that. This option counts from the next time you start Taricha.</p>
+          <h4>Which one should I use?</h4>
+          <p>If Taricha is slow while you work with apps inside, tick the first one. If it's slow to start, tick the second. You can use both together.</p>
+        </section>
+        <section id="help-source" hidden>
+          <h3>Save versions of your work</h3>
+          <p>Source control keeps earlier versions of a project folder with git, so you can see what changed. It works for files from any app: a Blender scene, a KiCad board, a drawing, a spreadsheet or code.</p>
+          <ol>
+          <li>Open your folder in Explorer, then press Ctrl+Shift+G.</li>
+          <li>If the folder isn't under source control yet, click Start a repository.</li>
+          <li>Click a file under Changes to see what changed in it.</li>
+          <li>Write what you did in the message box and click Commit. That saves a version.</li>
+          </ol>
+          <ul>
+          <li>To save only some of the files, stage those first.</li>
+          <li>Discard puts a file back to its last saved version. Your changes in it are lost.</li>
+          </ul>
+          <h4>Files from your apps</h4>
+          <p>Save your work in the app first, then click the file under Changes. For files from Blender, FreeCAD, KiCad, Krita, QGIS and Godot you see which parts were added, removed or changed. For models, drawings, spreadsheets and sound you see counts and sizes. Many files also hold a small picture, and then you get the one from before next to the one from now.</p>
+          <p>Files Taricha can't look inside, such as SolidWorks or AutoCAD, get their versions kept too. You only see their size.</p>
+          <ul>
+          <li>Open the older version saves it as a new file beside yours, with (older) in its name, and opens that. Your own file stays as it is. Ctrl+Z takes the new file away again.</li>
+          <li>To go back for good, pick the file in the Explorer, click a version in its Timeline, then Put this version back. Close the file in its app first, or the app may save over it.</li>
+          <li>Leave out backups hides the copies that apps make by themselves, such as scene.blend1. They stay in the folder.</li>
+          </ul>
+          <p>Each version of a big file takes up space again, so commit when something is worth keeping, not after every save.</p>
+          <p>Versions stay on your computer. Taricha doesn't upload them.</p>
+        </section>
+        <section id="help-trouble" hidden>
+          <h3>When something doesn't work</h3>
+          <dl>
+          <dt>My app isn't found</dt><dd>Open Bridges and click Scan again. It has to be installed on this computer.</dd>
+          <dt>An app takes long to open</dt><dd>Most of that is the app loading. Its row says Opening until its window is there.</dd>
+          <dt>An app is open but not linked</dt><dd>Close it and open it from Taricha with Open. Do this once after an update of Taricha too.</dd>
+          <dt>I can't click in an app</dt><dd>Close any open menu or dialog, and press Esc if Arrange is on.</dd>
+          <dt>A connection does nothing</dt><dd>Check that it's started, then save the file once more. Click its line to read what went wrong.</dd>
+          <dt>A part has the wrong size</dt><dd>STL, OBJ and PLY files don't say their unit. Choose the right one in the connection.</dd>
+          <dt>The AI doesn't answer</dt><dd>For a local model, check that its app is running. The first answer is slow while the model loads. For an online one, check the key and the model name.</dd>
+          </dl>
+          <p>The Activity log tab lists what Taricha did and any errors.</p>
+          <h4>Getting a new version</h4>
+          <p>Click Help, then Check for updates. If there is a newer version, the button there opens the download page. Run the new setup over the old one: Taricha closes, and your settings and chats stay. Taricha never looks for updates by itself.</p>
+          <h4>Your privacy</h4>
+          <p>Taricha has no server, and its author gets nothing from you. It goes online only to reach the AI provider or server you chose, and to ask GitHub for the newest version when you click Check for updates. On Windows, the part of Microsoft that draws the window (WebView2) may send diagnostic data to Microsoft. Keys are kept in your system's keychain, and never go out over an unprotected connection. With Make changes on, the AI is also told your formulas, the parts in your apps and the names of the project's files. Pictures of an app are taken only while it's Inside, and the bar at the bottom says when.</p>
+          <h4>Projects from other people</h4>
+          <p>A project folder can carry git settings and hooks that start programs. Taricha starts none of them. If you use hooks in your own project, commit in a terminal and they run. The same goes for projects that change their files with a program of their own, such as git-crypt: there Taricha shows what changed, but you stage and commit in a terminal.</p>
+          <p>Run is different: it starts the file you picked, with everything in it. Only run files you trust.</p>
+          <h4>An app says it uses an older add-on</h4>
+          <p>Each app and Taricha check that they are really talking to each other before any work goes across. After an update of Taricha, save your work in the app, close it, and click Open for it in Taricha once.</p>
+        </section>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="settingsDialog" class="dialog settings-dialog" aria-labelledby="settingsTitle">
+    <h2 id="settingsTitle">Settings</h2>
+    <div id="settingsBody"></div>
+    <form method="dialog" class="conn-foot"><button class="button">Close</button></form>
+  </dialog>
+  <dialog id="shortcutsDialog" class="dialog keys-dialog" aria-labelledby="shortcutsTitle">
+    <h2 id="shortcutsTitle">Keyboard Shortcuts</h2>
+    <p>Click the keys of a command, then press the ones you want. Backspace takes them away, Esc leaves them as they are. On a Mac, Cmd does the same as Ctrl.</p>
+    <p id="shortcutSays" class="hint" role="status"></p>
+    <dl id="shortcutKeys" class="shortcut-list"></dl>
+    <h3 class="subhead">These stay as they are</h3>
+    <dl class="shortcut-list">
+      <dt>Rename or delete the files you picked</dt><dd><kbd>F2, Delete</kbd></dd>
+      <dt>Pick several files</dt><dd><kbd>Ctrl or Shift and click</kbd></dd>
+      <dt>Send a message to the AI, or start a new line</dt><dd><kbd>Enter, Shift+Enter</kbd></dd>
+      <dt>Move to the menu bar</dt><dd><kbd>Alt</kbd></dd>
+    </dl>
+    <form method="dialog" class="conn-foot"><button class="button">Close</button><button type="button" id="shortcutReset" class="button">Set all back</button></form>
+  </dialog>
+  <dialog id="connDialog" class="dialog conn-dialog" aria-labelledby="connTitle">
+    <h2 id="connTitle">New connection</h2>
+    <form id="connForm">
+      <div class="conn-pair">
+        <div class="field-row"><label for="connFrom">Work in</label><select id="connFrom"></select></div>
+        <div class="field-row conn-place"><label for="connFromPlace">Use it</label><select id="connFromPlace"><option value="inside">Inside Taricha</option><option value="outside">In its own window</option></select></div>
+      </div>
+      <div class="field-row">
+        <label for="connFile">File</label>
+        <input id="connFile" type="text" spellcheck="false" autocomplete="off" aria-describedby="connFileHint">
+        <p id="connFileHint" class="hint"></p>
+        <div class="conn-links">
+          <button type="button" id="connFileUse" class="text-button" hidden>Use the file open there</button>
+        </div>
+      </div>
+      <div id="connRows" class="conn-rows"></div>
+      <button type="button" id="connAdd" class="button conn-add">Add another app</button>
+      <p id="connFormError" class="inline-error" role="alert" hidden></p>
+      <div class="conn-foot">
+        <button type="submit" id="connStart" class="button primary">Save and start</button>
+        <button type="button" id="connSave" class="button">Save</button>
+        <button type="button" id="connCancel" class="button">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="updateDialog" class="dialog" aria-labelledby="updateTitle">
+    <h2 id="updateTitle">Check for updates</h2>
+    <p id="updateSays" role="status"></p>
+    <form method="dialog" class="conn-foot">
+      <button type="button" id="updateGet" class="button primary" hidden>Open the download page</button>
+      <button class="button">Close</button>
+    </form>
+  </dialog>
+
+  <dialog id="aboutDialog" class="dialog" aria-labelledby="aboutTitle">
+    <h2 id="aboutTitle">Taricha</h2>
+    <p>A local desktop studio that links 74 engineering, design and media tools through bridges on 127.0.0.1:8765.</p>
+    <p>AI runs on the provider you choose. Screen capture is off until you choose Inside for an app.</p>
+    <p>Taricha is free under the MIT License and comes without a warranty. The licenses of what is inside it are in the folder "licenses" where Taricha is installed.</p>
+    <p>The names of other apps belong to their owners. Taricha isn't made or approved by them.</p>
+    <p>Results from formulas, materials and the AI are first estimates. Have a qualified person check anything that people's safety depends on.</p>
+    <form method="dialog"><button class="button">Close</button></form>
+  </dialog>
+
+  <script src="sizes.js" defer></script>
+  <script src="views.js" defer></script>
+  <script src="data.js" defer></script>
+  <script src="state.js" defer></script>
+  <script src="bridges.js" defer></script>
+  <script src="explorer.js" defer></script>
+  <script src="ai.js" defer></script>
+  <script src="start.js" defer></script>
+  <script src="sessions.js" defer></script>
+  <script src="scm.js" defer></script>
+  <script src="terminal.js" defer></script>
+  <script src="custom.js" defer></script>
+  <script src="run.js" defer></script>
+  <script src="formulas.js" defer></script>
+  <script src="shapes.js" defer></script>
+  <script src="connect.js" defer></script>
+  <script src="edit.js" defer></script>
+  <script src="files.js" defer></script>
+  <script src="editor.js" defer></script>
+  <script src="outline.js" defer></script>
+  <script src="agent.js" defer></script>
+  <script src="main.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+# For ruff, the style check of these scripts in .github/workflows/ci.yml.
+# Taricha gives control() to a script that runs in an app: it makes a slider.
+builtins = ["control"]
+
+[lint]
+# Named here, because each version of ruff turns on others by itself.
+select = ["E4", "E7", "E9", "F"]

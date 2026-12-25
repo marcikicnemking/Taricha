@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Taricha setup: five designs</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#c9ccc6;color:#20241f;font:16px/1.5 "Segoe UI Variable Text","Segoe UI",sans-serif}
+main{max-width:1180px;margin:0 auto;padding:36px 24px 80px}
+h1{font-size:30px;line-height:1.2;margin:0 0 6px;font-weight:650}
+.lead{max-width:62ch;margin:0 0 18px}
+.all{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0;background:#c9ccc6}
+.all button,.again{font:inherit;font-size:14px;padding:6px 14px;border:1px solid #6d746a;border-radius:6px;background:#e4e6e1;color:inherit;cursor:pointer}
+.all button[aria-pressed=true]{background:#20241f;color:#fff;border-color:#20241f}
+section{display:grid;grid-template-columns:640px minmax(0,1fr);gap:32px;align-items:start;padding:34px 0}
+section h2{font-size:22px;line-height:1.25;margin:0 0 8px;font-weight:650}section p{margin:0 0 12px;max-width:44ch}
+.note{font-size:14px;color:#454c42}
+@media(max-width:1000px){section{grid-template-columns:minmax(0,1fr)}.win{zoom:.92}}
+@media(max-width:660px){.win{zoom:.54}main{padding:20px 14px}}
+:focus-visible{outline:3px solid #1b62c4;outline-offset:2px}
+
+/* The window: 640 by 400 under a title bar */
+.win{width:640px;border-radius:9px;overflow:hidden;box-shadow:0 0 0 1px rgba(0,0,0,.35),0 22px 44px rgba(20,24,18,.35);position:relative}
+.bar{height:32px;display:flex;align-items:center;gap:9px;padding-left:11px;font:12px "Segoe UI",sans-serif}
+.bar svg.i{width:16px;height:16px}.bar span{flex:1}.bar b{width:46px;height:32px;display:grid;place-items:center}
+.bar b svg{width:10px;height:10px;stroke:currentColor;fill:none}
+.in{position:relative;height:400px;overflow:hidden}
+.in canvas{will-change:transform}.in canvas,.in .art{position:absolute;inset:0;width:100%;height:100%}
+.ui{position:absolute}
+.ui h3,.ui p{margin:0}
+.ui button{font:inherit;cursor:pointer}
+.link{white-space:nowrap;background:none;border:0;padding:4px 0;color:inherit;text-decoration:underline;text-underline-offset:3px}
+label{display:flex;gap:8px;align-items:center;cursor:pointer}
+[data-on]{display:none}.ready [data-on~=ready],.busy [data-on~=busy],.done [data-on~=done]{display:block}
+.ready .row[data-on~=ready],.busy .row[data-on~=busy],.done .row[data-on~=done]{display:flex}
+.row{gap:16px;align-items:center}
+.path{font-size:13px;overflow-wrap:anywhere}
+
+/* 1 */
+.a .bar{background:#120b08;color:#a8968a}.a .in{background:#120b08;color:#f0e2d2;font:15px/1.5 "Segoe UI Variable Text","Segoe UI",sans-serif}
+.a .art{inset:auto;left:284px;top:28px;width:344px;height:344px}
+.a .ui{left:36px;top:40px;bottom:32px;width:264px;display:flex;flex-direction:column}
+.a h3{font:650 40px/1.08 "Segoe UI Variable Display","Segoe UI",sans-serif;letter-spacing:-.02em;margin-bottom:14px}
+.a .low{margin-top:auto}.a .path{color:#a8968a;margin-bottom:16px}
+.a .go{background:#f0742a;color:#1a0d06;border:0;border-radius:6px;padding:9px 24px;font-weight:650}
+.a .link{color:#a8968a}.a input{accent-color:#f0742a;width:16px;height:16px}.a label{margin-bottom:16px}
+/* 2 */
+.b .bar{background:#ffc20e;color:#1a1a1a}.b .in{background:#4b6b32;font:16px/1.4 Bahnschrift,"DIN Alternate","Segoe UI",sans-serif;color:#141414}
+.b canvas{height:236px;bottom:auto}
+.b .ui{left:0;right:0;bottom:0;height:164px;background:#ffc20e;padding:7px}
+.b .edge{height:100%;border:4px solid #141414;border-radius:12px;padding:14px 20px;display:flex;gap:20px;align-items:center}
+.b .dia{flex:none;width:92px;height:92px}.b .txt{flex:1}
+.b h3{font-weight:600;font-size:25px;line-height:1.12;margin-bottom:5px}.b p{font-size:15px}
+.b .go{background:#141414;color:#ffc20e;border:0;border-radius:7px;padding:11px 24px;font-size:18px;font-weight:600;white-space:nowrap}
+.b .side{text-align:center}.b .link{font-size:14px;margin-top:5px}.b input{accent-color:#141414;width:16px;height:16px}.b label{margin-top:6px;font-size:15px}
+/* 3 */
+.c .bar{background:#0c2f33;color:#cfe3d6}.c .in{background:#0f3b3f;color:#f3f1dc;font:16px/1.45 "Sitka Text","Sitka",Georgia,serif}
+.c .ui{left:34px;top:28px;width:250px}
+.c h3{font:400 34px/1.1 "Sitka Display","Sitka",Georgia,serif;margin-bottom:10px}
+.c .foot{left:34px;top:auto;bottom:28px;width:auto}
+.c .go{background:#f3f1dc;color:#0c2f33;border:0;border-radius:22px;padding:9px 26px;font-weight:600}
+.c .path{font-size:13px;color:#cfe3d6;margin-top:10px}.c input{accent-color:#f0742a;width:16px;height:16px}
+/* 4 */
+.d .win{border-radius:0}.d .bar{background:linear-gradient(90deg,#000082,#1084d0);color:#fff;font:700 12px Tahoma,sans-serif;height:26px;padding-left:6px}
+.d .bar b{width:18px;height:16px;margin-right:4px;background:#c3c3c3;color:#000;box-shadow:inset -1px -1px #0a0a0a,inset 1px 1px #fff,inset -2px -2px #848484}.d .bar b svg{width:8px;height:8px;stroke-width:2}
+.d .in{background:#c3c3c3;color:#000;font:13px/1.45 Tahoma,"MS Sans Serif",sans-serif;height:406px}
+.d canvas{left:14px;top:14px;width:192px;height:328px;inset:auto;left:14px;top:14px;image-rendering:pixelated;box-shadow:0 0 0 1px #0a0a0a,-1px -1px 0 1px #848484,1px 1px 0 1px #fff}
+.d .ui{left:226px;right:20px;top:14px}
+.d h3{font:700 20px/1.25 Tahoma,sans-serif;margin-bottom:14px}.d p{margin-bottom:11px}
+.d .foot{left:14px;right:14px;top:auto;bottom:0;height:50px;border-top:1px solid #848484;box-shadow:inset 0 1px #fff}
+.d .foot .row{justify-content:flex-end;gap:8px;height:50px}
+.d .foot button{min-width:88px;height:26px;padding:0 10px;border:0;background:#c3c3c3;color:#000;box-shadow:inset -1px -1px #0a0a0a,inset 1px 1px #fff,inset -2px -2px #848484}
+.d .foot button.go{outline:1px solid #000;font-weight:700}.d .foot button:active{box-shadow:inset 1px 1px #0a0a0a,inset 2px 2px #848484}
+.d .field{background:#fff;padding:4px 6px;box-shadow:inset 1px 1px #848484,inset -1px -1px #fff,inset 2px 2px #0a0a0a;margin-bottom:8px;overflow-wrap:anywhere}
+.d .blocks{height:22px;padding:3px;display:flex;gap:2px;background:#fff;box-shadow:inset 1px 1px #848484,inset -1px -1px #fff,inset 2px 2px #0a0a0a;margin-bottom:10px}
+.d .blocks i{width:14.4px;background:#c4501a;visibility:hidden}
+/* 5 */
+.e .bar{background:#d3dcc6;color:#26331f}.e .in{background:#dfe6d3;color:#26331f;font:italic 17px/1.35 "Palatino Linotype",Palatino,serif}
+.e .ui{left:0;right:0;bottom:0;height:92px;padding:0 30px;display:flex;align-items:center;justify-content:space-between;border-top:1px solid #26331f}
+.e h3{font:400 23px/1.2 "Palatino Linotype",Palatino,serif}.e .path{font-size:14px}
+.e .go{background:#26331f;color:#eef2e6;border:0;padding:9px 24px;font:400 17px "Palatino Linotype",Palatino,serif}
+.e .link{font-size:15px}.e input{accent-color:#26331f;width:16px;height:16px}
+</style></head><body><main>
+<h1>Taricha setup: five designs</h1>
+<p class="lead">Each window works. Click its button to watch it install, or use these to show the same moment in all five.</p>
+<div class="all" role="group" aria-label="Show in all designs"><button data-all="ready" aria-pressed="true">Start</button><button data-all="busy" aria-pressed="false">Installing</button><button data-all="done" aria-pressed="false">Finished</button></div>
+
+<section class="a" id="d1"><div class="win ready"><div class="bar"></div><div class="in">
+<div class="art"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0.6 6.9 230.1 230.1"><path d="M98.3,33.4L70.4,13.9L47.9,26.9" stroke="#c44c10" stroke-width="13" fill="none" stroke-linejoin="round" stroke-linecap="round"/><path d="M47.9,26.9l-2.9 13.7" stroke="#c44c10" stroke-width="5.5" stroke-linecap="round"/><path d="M47.9,26.9l-9.7 10.1" stroke="#c44c10" stroke-width="5.5" stroke-linecap="round"/><path d="M47.9,26.9l-13.6 3.4" stroke="#c44c10" stroke-width="5.5" stroke-linecap="round"/><path d="M47.9,26.9l-13.3 -4.3" stroke="#c44c10" stroke-width="5.5" stroke-linecap="round"/><path d="M99.4,62.1L131.4,73.7L153.9,60.7" stroke="#c44c10" stroke-width="13" fill="none" stroke-linejoin="round" stroke-linecap="round"/><path d="M153.9,60.7l2.9 -13.7" stroke="#c44c10" stroke-width="5.5" stroke-linecap="round"/><path d="M153.9,60.7l9.7 -10.1" stroke="#c44c10" stroke-width="5.5" stroke-linecap="round"/><path d="M153.9,60.7l13.6 -3.4" stroke="#c44c10" stroke-width="5.5" stroke-linecap="round"/><path d="M153.9,60.7l13.3 4.3" stroke="#c44c10" stroke-width="5.5" stroke-linecap="round"/><path d="M152.4,121.9L181.9,104.9L186.4,79.3" stroke="#c44c10" stroke-width="13" fill="none" stroke-linejoin="round" stroke-linecap="round"/><path d="M186.4,79.3l-8.6 -11.0" stroke="#c44c10" stroke-width="5.5" stroke-linecap="round"/><path d="M186.4,79.3l-1.5 -13.9" stroke="#c44c10" stroke-width="5.5" stroke-linecap="round"/><path d="M186.4,79.3l6.1 -12.6" stroke="#c44c10" stroke-width="5.5" stroke-linecap="round"/><path d="M186.4,79.3l11.9 -7.4" stroke="#c44c10" stroke-width="5.5" stroke-linecap="round"/><path d="M152.5,150.6L123.1,167.6L118.6,193.2" stroke="#c44c10" stroke-width="13" fill="none" stroke-linejoin="round" stroke-linecap="round"/><path d="M118.6,193.2l8.6 11.0" stroke="#c44c10" stroke-width="5.5" stroke-linecap="round"/><path d="M118.6,193.2l1.5 13.9" stroke="#c44c10" stroke-width="5.5" stroke-linecap="round"/><path d="M118.6,193.2l-6.1 12.6" stroke="#c44c10" stroke-width="5.5" stroke-linecap="round"/><path d="M118.6,193.2l-11.9 7.4" stroke="#c44c10" stroke-width="5.5" stroke-linecap="round"/><path d="M178.4 72.1L176.7 71.6L174.3 71.3L171.6 71.4L168.8 71.6L165.9 71.7L163.1 71.6L160.5 71.2L158.3 70.3L156.2 69.2L154.1 68.2L152.1 67.4L150.3 66.7L148.6 66.2L147.3 65.9L146.2 65.7L145.3 65.6L143.9 65.0L142.0 63.9L139.9 62.4L137.6 60.8L135.2 59.2L132.7 57.9L130.1 57.1L127.6 56.8L125.1 57.1L122.7 57.6L120.4 58.2L118.4 58.9L116.6 59.8L115.1 60.7L113.9 61.5L113.1 62.3L112.2 63.1L111.0 64.1L109.7 65.1L108.3 66.2L107.0 67.5L105.7 68.8L104.5 70.3L103.4 71.8L102.5 73.3L101.8 74.8L101.2 76.1L100.9 77.2L100.8 78.1L101.0 78.6L101.2 78.6L101.6 78.1L101.9 77.6L102.1 77.4L102.4 77.6L102.7 78.1L103.1 78.9L103.7 79.8L104.3 81.0L105.0 82.2L105.9 83.6L106.8 85.1L107.8 86.5L108.9 88.0L110.0 89.4L111.2 90.7L112.4 92.0L113.3 92.9L113.8 93.4L114.6 94.0L115.8 94.8L117.5 95.7L119.7 96.6L122.2 97.7L125.0 98.7L128.1 99.8L131.4 100.9L134.9 102.1L138.5 103.4L142.3 104.8L146.2 106.4L150.2 108.1L154.2 110.2L157.9 112.3L160.9 114.3L163.6 116.2L166.3 118.3L169.0 120.6L171.8 123.0L174.6 125.6L177.3 128.4L180.0 131.2L182.6 134.2L185.2 137.3L187.6 140.6L189.9 144.1L192.0 147.8L193.9 151.8L195.5 156.1L196.7 160.8L197.2 165.4L197.2 169.7L196.7 174.0L195.9 178.0L194.7 181.9L193.3 185.8L191.6 189.5L189.7 193.1L187.6 196.6L185.3 199.9L182.9 203.2L180.2 206.2L177.5 209.1L174.6 211.9L171.5 214.4L168.3 216.7L164.9 218.7L161.3 220.5L157.7 222.0L153.9 223.4L150.1 224.6L146.3 225.6L142.4 226.5L138.4 227.3L134.5 227.9L130.5 228.5L126.6 229.0L122.7 229.3L118.9 229.6L115.2 229.8L111.5 230.0L107.9 230.0L104.3 229.9L100.6 229.5L97.0 228.9L93.4 228.2L89.9 227.2L86.4 226.2L83.0 224.9L79.7 223.6L76.5 222.2L73.4 220.7L70.4 219.2L67.5 217.6L64.7 216.0L62.1 214.3L59.7 212.7L57.3 211.1L55.0 209.3L52.7 207.4L50.6 205.4L48.7 203.4L46.8 201.3L45.1 199.2L43.5 197.1L41.9 195.1L40.5 193.1L39.2 191.2L37.9 189.4L36.7 187.8L35.7 186.3L34.7 185.0L33.8 183.9L32.9 183.1L35.1 180.9L36.0 181.8L37.0 182.8L38.2 184.0L39.6 185.3L41.0 186.7L42.6 188.2L44.3 189.7L46.1 191.2L47.9 192.7L49.9 194.2L51.9 195.6L54.0 196.9L56.2 198.1L58.3 199.2L60.5 200.1L62.7 200.9L65.1 201.7L67.7 202.5L70.4 203.3L73.2 204.1L76.1 204.9L79.0 205.7L82.0 206.4L85.0 207.1L88.1 207.8L91.1 208.3L94.1 208.8L97.0 209.2L99.9 209.6L102.7 209.8L105.4 210.0L108.1 210.0L110.9 209.9L113.9 209.7L117.0 209.4L120.2 208.9L123.4 208.3L126.7 207.6L129.9 206.7L133.1 205.7L136.1 204.7L139.1 203.5L141.8 202.2L144.4 200.9L146.7 199.5L148.7 198.1L150.4 196.7L151.7 195.3L153.0 193.9L154.2 192.2L155.5 190.3L156.8 188.2L158.0 186.0L159.1 183.8L160.2 181.5L161.1 179.2L161.8 176.9L162.5 174.7L162.9 172.7L163.2 170.9L163.4 169.4L163.4 168.2L163.3 167.4L163.3 167.2L163.2 167.3L163.0 167.1L162.3 166.6L161.4 165.9L160.1 165.1L158.5 164.1L156.6 163.1L154.5 162.0L152.2 160.9L149.7 159.7L147.1 158.5L144.5 157.2L141.7 155.9L139.0 154.5L136.3 153.0L134.1 151.7L132.4 150.7L130.8 149.9L128.8 149.1L126.4 148.3L123.7 147.4L120.7 146.5L117.5 145.6L114.1 144.7L110.6 143.7L106.9 142.6L103.1 141.4L99.2 140.0L95.1 138.4L91.0 136.4L86.7 133.9L82.7 131.1L79.4 128.4L76.5 125.8L73.7 123.0L71.0 120.1L68.5 117.1L66.1 113.9L63.8 110.7L61.7 107.3L59.8 103.7L58.1 100.0L56.7 96.1L55.5 92.1L54.6 87.8L54.1 83.4L54.0 78.8L54.4 73.9L55.4 69.1L56.9 64.7L58.6 60.6L60.7 56.9L62.9 53.5L65.2 50.2L67.7 47.1L70.3 44.2L73.1 41.4L75.8 38.7L78.7 36.1L81.7 33.7L84.7 31.3L87.9 29.2L91.3 27.3L94.9 25.7L98.7 24.4L102.6 23.4L106.5 22.6L110.3 22.1L114.0 21.7L117.8 21.4L121.5 21.1L125.2 20.9L128.9 20.4L132.5 19.4L136.2 18.2L139.8 16.8L143.5 15.6L147.2 14.6L150.9 14.2L154.7 14.4L159.0 15.4L163.2 16.7L167.1 18.3L170.8 20.0L174.2 21.8L177.5 23.6L180.6 25.4L183.5 27.2L186.0 29.1L188.0 31.6L189.6 34.2L190.7 36.9L191.6 39.5L192.3 41.6L192.9 43.1L193.6 43.9Z" fill="#ea6a1d" /><path d="M188.3 53.8L187.2 53.1L186.0 52.0L184.6 50.6L183.1 49.1L181.3 47.3L179.3 45.6L177.1 43.9L174.7 42.3L172.0 40.8L169.3 39.2L166.5 37.8L163.6 36.4L160.7 35.1L157.6 33.9L154.5 33.0L151.4 32.3L148.4 32.0L145.4 31.9L142.3 32.0L139.1 32.2L135.8 32.5L132.6 32.9L129.3 33.2L126.0 33.5L122.7 33.7L119.5 34.1L116.3 34.5L113.1 35.0L110.0 35.6L107.0 36.4L104.1 37.4L101.3 38.5L98.6 39.9L96.0 41.4L93.5 43.1L91.0 45.1L88.6 47.1L86.3 49.3L84.1 51.5L81.9 53.9L79.9 56.3L78.0 58.8L76.3 61.4L74.8 64.0L73.4 66.7L72.3 69.5L71.5 72.4L70.9 75.4L70.8 78.3L70.9 81.3L71.3 84.3L72.0 87.2L72.9 90.1L74.1 92.9L75.4 95.7L76.9 98.5L78.5 101.2L80.3 103.8L82.2 106.4L84.3 108.9L86.4 111.2L88.6 113.5L90.9 115.7L93.4 117.7L96.2 119.7L99.2 121.5L102.4 123.1L105.6 124.5L108.9 125.7L112.3 126.9L115.6 128.0L119.0 129.0L122.4 130.0L125.7 131.0L128.9 132.0L131.9 133.1L134.9 134.2L137.6 135.3L140.1 136.5L142.4 137.9L144.9 139.5L147.6 141.1L150.3 142.8L153.1 144.4L155.8 146.1L158.4 147.8L161.0 149.5L163.4 151.2L165.7 153.0L167.8 154.8L169.7 156.5L171.4 158.3L172.7 160.0L173.8 161.7L174.5 163.4L175.0 165.0L175.2 166.7L175.2 168.7L175.0 171.0L174.7 173.4L174.0 175.9L173.2 178.6L172.3 181.3L171.1 184.0L169.8 186.8L168.3 189.4L166.7 192.0L165.0 194.5L163.2 196.9L161.4 199.1L159.4 201.0L157.5 202.8L155.5 204.4L153.1 205.9L150.5 207.4L147.7 208.8L144.7 210.0L141.6 211.2L138.3 212.3L134.9 213.3L131.5 214.1L128.0 214.9L124.6 215.5L121.1 216.1L117.7 216.5L114.3 216.8L111.1 216.9L108.0 217.0L105.0 216.9L102.0 216.7L98.9 216.3L95.7 215.9L92.6 215.3L89.4 214.6L86.3 213.8L83.2 212.9L80.1 212.0L77.1 211.0L74.1 209.9L71.2 208.8L68.4 207.7L65.8 206.6L63.2 205.5L60.8 204.5L58.5 203.4L56.4 202.1L54.2 200.7L52.1 199.2L50.1 197.6L48.2 195.9L46.4 194.2L44.6 192.5L43.0 190.9L41.4 189.2L39.9 187.7L38.6 186.2L37.3 184.8L36.2 183.6L35.2 182.5L34.3 181.7L35.1 180.9L36.0 181.8L37.0 182.8L38.2 184.0L39.6 185.3L41.0 186.7L42.6 188.2L44.3 189.7L46.1 191.2L47.9 192.7L49.9 194.2L51.9 195.6L54.0 196.9L56.2 198.1L58.3 199.2L60.5 200.1L62.7 200.9L65.1 201.7L67.7 202.5L70.4 203.3L73.2 204.1L76.1 204.9L79.0 205.7L82.0 206.4L85.0 207.1L88.1 207.8L91.1 208.3L94.1 208.8L97.0 209.2L99.9 209.6L102.7 209.8L105.4 210.0L108.1 210.0L110.9 209.9L113.9 209.7L117.0 209.4L120.2 208.9L123.4 208.3L126.7 207.6L129.9 206.7L133.1 205.7L136.1 204.7L139.1 203.5L141.8 202.2L144.4 200.9L146.7 199.5L148.7 198.1L150.4 196.7L151.7 195.3L153.0 193.9L154.2 192.2L155.5 190.3L156.8 188.2L158.0 186.0L159.1 183.8L160.2 181.5L161.1 179.2L161.8 176.9L162.5 174.7L162.9 172.7L163.2 170.9L163.4 169.4L163.4 168.2L163.3 167.4L163.3 167.2L163.2 167.3L163.0 167.1L162.3 166.6L161.4 165.9L160.1 165.1L158.5 164.1L156.6 163.1L154.5 162.0L152.2 160.9L149.7 159.7L147.1 158.5L144.5 157.2L141.7 155.9L139.0 154.5L136.3 153.0L134.1 151.7L132.4 150.7L130.8 149.9L128.8 149.1L126.4 148.3L123.7 147.4L120.7 146.5L117.5 145.6L114.1 144.7L110.6 143.7L106.9 142.6L103.1 141.4L99.2 140.0L95.1 138.4L91.0 136.4L86.7 133.9L82.7 131.1L79.4 128.4L76.5 125.8L73.7 123.0L71.0 120.1L68.5 117.1L66.1 113.9L63.8 110.7L61.7 107.3L59.8 103.7L58.1 100.0L56.7 96.1L55.5 92.1L54.6 87.8L54.1 83.4L54.0 78.8L54.4 73.9L55.4 69.1L56.9 64.7L58.6 60.6L60.7 56.9L62.9 53.5L65.2 50.2L67.7 47.1L70.3 44.2L73.1 41.4L75.8 38.7L78.7 36.1L81.7 33.7L84.7 31.3L87.9 29.2L91.3 27.3L94.9 25.7L98.7 24.4L102.6 23.4L106.5 22.6L110.3 22.1L114.0 21.7L117.8 21.4L121.5 21.1L125.2 20.9L128.9 20.4L132.5 19.4L136.2 18.2L139.8 16.8L143.5 15.6L147.2 14.6L150.9 14.2L154.7 14.4L159.0 15.4L163.2 16.7L167.1 18.3L170.8 20.0L174.2 21.8L177.5 23.6L180.6 25.4L183.5 27.2L186.0 29.1L188.0 31.6L189.6 34.2L190.7 36.9L191.6 39.5L192.3 41.6L192.9 43.1L193.6 43.9Z" fill="#c44c10" /><path d="M186.0 58.0L184.8 57.3L183.3 56.5L181.6 55.4L179.8 54.3L177.7 53.0L175.6 51.6L173.3 50.2L170.9 48.8L168.4 47.3L165.8 45.9L163.2 44.6L160.5 43.4L157.9 42.3L155.2 41.3L152.6 40.6L150.0 40.0L147.4 39.6L144.6 39.3L141.7 39.0L138.7 38.8L135.4 51.4L132.7 50.6L129.9 50.1L127.1 50.0L124.4 50.3L121.7 50.7L119.2 51.3L116.9 51.9L114.7 52.7L112.7 53.6L111.1 54.4L109.6 55.3L108.2 56.3L106.6 57.4L105.0 58.7L103.3 60.0L101.6 61.5L100.0 63.1L98.5 64.8L97.1 66.6L95.9 68.3L94.8 70.1L93.9 71.8L93.3 73.4L92.8 74.8L92.6 75.9L92.5 76.8L92.6 77.3L92.8 77.8L93.0 78.6L93.3 79.6L93.7 80.8L94.3 82.1L95.0 83.7L95.8 85.3L96.8 87.0L97.9 88.8L99.1 90.5L100.3 92.3L101.7 94.1L103.1 95.8L104.6 97.4L106.1 98.9L107.5 100.1L108.7 101.1L110.1 102.0L111.9 103.1L114.1 104.1L116.5 105.1L119.3 106.2L122.3 107.3L125.5 108.3L128.8 109.4L132.2 110.6L135.7 111.8L139.3 113.1L142.9 114.5L146.5 116.1L150.1 117.9L153.4 119.8L156.2 121.6L158.9 123.5L161.6 125.5L164.4 127.6L167.1 129.8L169.9 132.1L172.5 134.5L175.2 137.1L177.7 139.7L180.1 142.4L182.4 145.3L184.5 148.3L186.4 151.4L188.0 154.7L189.4 158.3L190.3 162.0L190.8 165.8L190.8 169.4L190.4 173.1L189.7 176.7L188.7 180.2L187.4 183.7L185.9 187.1L184.2 190.4L182.4 193.7L180.3 196.9L178.1 199.9L175.8 202.8L173.3 205.6L170.7 208.1L168.0 210.5L165.1 212.6L162.1 214.5L158.9 216.2L155.6 217.7L152.1 219.1L148.5 220.3L144.9 221.4L141.2 222.3L137.4 223.2L133.6 223.9L129.8 224.5L126.0 225.0L122.3 225.5L118.6 225.8L114.9 226.0L111.4 226.2L108.0 226.2L104.5 226.1L101.0 225.8L97.5 225.3L94.1 224.6L90.7 223.7L87.3 222.8L84.0 221.7L80.7 220.5L77.5 219.2L74.5 217.9L71.5 216.5L68.6 215.0L65.8 213.6L63.2 212.1L60.7 210.6L58.3 209.2L56.0 207.6L53.8 205.9L51.7 204.0L49.7 202.1L49.4 198.4L47.5 196.7L45.7 194.9L44.0 193.1L42.4 191.4L40.9 189.7L39.5 188.1L38.2 186.5L37.0 185.2L35.9 183.9L34.9 182.9L34.0 182.0L34.0 182.0L34.9 182.9L35.9 183.9L37.0 185.2L38.2 186.5L39.5 188.1L40.9 189.7L42.4 191.4L44.0 193.1L45.7 194.9L47.5 196.7L49.4 198.4L50.5 201.1L52.6 202.9L54.7 204.5L56.9 206.1L59.2 207.5L61.6 208.9L64.1 210.2L66.7 211.5L69.5 212.9L72.4 214.2L75.4 215.5L78.4 216.7L81.6 217.9L84.8 218.9L88.0 219.9L91.3 220.8L94.7 221.5L98.0 222.2L101.4 222.6L104.7 222.9L108.0 223.0L111.3 222.9L114.7 222.8L118.2 222.5L121.8 222.2L125.5 221.7L129.2 221.2L132.9 220.5L136.6 219.7L140.2 218.8L143.7 217.8L147.2 216.7L150.6 215.5L153.8 214.1L156.9 212.6L159.8 211.0L162.5 209.2L165.0 207.2L167.4 205.0L169.8 202.5L172.0 199.9L174.2 197.2L176.1 194.3L178.0 191.3L179.7 188.2L181.2 185.1L182.5 181.9L183.6 178.7L184.4 175.5L185.0 172.3L185.4 169.2L185.4 166.1L185.0 163.0L184.2 160.0L183.1 157.1L181.6 154.4L179.9 151.7L178.0 149.2L175.8 146.7L173.5 144.3L171.1 142.0L168.5 139.8L165.9 137.6L163.2 135.5L160.4 133.4L157.7 131.5L155.0 129.6L152.3 127.8L149.6 126.1L146.6 124.4L143.4 122.8L140.1 121.3L136.7 120.0L133.3 118.8L129.9 117.7L126.5 116.6L123.2 115.5L120.0 114.5L116.9 113.4L113.9 112.3L111.1 111.2L108.6 110.0L106.3 108.8L104.3 107.6L102.6 106.3L100.8 104.7L99.1 103.0L97.3 101.1L95.6 99.2L94.0 97.2L92.5 95.2L91.1 93.1L89.9 91.0L88.7 88.9L87.7 86.9L86.9 84.9L86.2 83.0L85.7 81.2L85.3 79.5L85.1 78.0L85.1 76.6L85.2 75.3L85.5 73.7L86.1 72.0L86.8 70.1L87.8 68.2L89.0 66.2L90.3 64.1L91.8 62.1L93.5 60.2L95.2 58.3L97.1 56.5L99.0 54.8L101.0 53.3L102.9 51.9L104.9 50.6L106.7 49.5L108.6 48.5L110.7 47.6L113.1 46.8L115.5 46.0L118.2 45.4L121.0 44.9L123.8 44.5L126.7 44.3L129.7 44.2L132.6 44.4L135.6 44.8L138.7 38.8L141.7 39.0L144.6 39.3L147.4 39.6L150.0 40.0L152.6 40.6L155.2 41.3L157.9 42.3L160.5 43.4L163.2 44.6L165.8 45.9L168.4 47.3L170.9 48.8L173.3 50.2L175.6 51.6L177.7 53.0L179.8 54.3L181.6 55.4L183.3 56.5L184.8 57.3L186.0 58.0Z" fill="#f9a35c" /><circle cx="105.0" cy="45.8" r="6.1" fill="#3a1509"/><circle cx="105.0" cy="45.8" r="3.4" fill="#f7c33c"/><circle cx="77.2" cy="62.1" r="6" fill="#3a1509"/><circle cx="77.2" cy="62.1" r="3.3" fill="#f7c33c"/><circle cx="85.6" cy="85.2" r="5.8" fill="#3a1509"/><circle cx="85.6" cy="85.2" r="3.2" fill="#f7c33c"/><circle cx="95.8" cy="115.0" r="5.7" fill="#3a1509"/><circle cx="95.8" cy="115.0" r="3.1" fill="#f7c33c"/><circle cx="132.6" cy="121.0" r="5.6" fill="#3a1509"/><circle cx="132.6" cy="121.0" r="3.1" fill="#f7c33c"/><circle cx="160.3" cy="145.2" r="5.4" fill="#3a1509"/><circle cx="160.3" cy="145.2" r="3" fill="#f7c33c"/><circle cx="181.1" cy="169.0" r="5.3" fill="#3a1509"/><circle cx="181.1" cy="169.0" r="2.9" fill="#f7c33c"/><circle cx="163.9" cy="201.5" r="5.1" fill="#3a1509"/><circle cx="163.9" cy="201.5" r="2.8" fill="#f7c33c"/><circle cx="160.3" cy="62.3" r="9" fill="#f7c33c"/><circle cx="160.3" cy="62.3" r="5.5" fill="#1c0f0a"/><circle cx="176.5" cy="32.4" r="9" fill="#f7c33c"/><circle cx="176.5" cy="32.4" r="5.5" fill="#1c0f0a"/></svg></div>
+<div class="ui"><div data-on="ready"><h3>Install Taricha</h3><p>One place for the apps you design, build and draw with.</p></div>
+<div data-on="busy"><h3><span class="pct">0</span>%</h3><p>Taricha is moving in. It's ready when the whole newt is orange.</p></div>
+<div data-on="done"><h3>Taricha is ready</h3><p>Your apps are where you left them. Nothing in them was changed.</p></div>
+<div class="low"><div data-on="ready"><p class="path">Goes into C:\Users\me\AppData\Local\Taricha<br>Uses 21 MB</p></div>
+<div class="row" data-on="ready"><button class="go" data-go>Install</button><button class="link">Change folder</button></div>
+<div data-on="done"><label><input type="checkbox" checked>Put Taricha on my desktop</label><button class="go" data-again>Open Taricha</button></div></div></div></div></div>
+<div><h2>1. The newt fills up</h2><p>Your icon, large, empty at first. The orange rises evenly from the bottom to the top while Taricha installs. There's no bar, because the newt is the bar.</p><p>Matches the app exactly: same black, same orange, same letters.</p><p class="note">Safest choice. It feels like the first screen of the app.</p></div></section>
+
+<section class="b" id="d2"><div class="win ready"><div class="bar"></div><div class="in"><canvas></canvas>
+<div class="ui"><div class="edge"><svg class="dia" viewBox="0 0 100 100" aria-hidden="true"><rect x="16" y="16" width="68" height="68" rx="8" transform="rotate(45 50 50)" fill="#ffc20e" stroke="#141414" stroke-width="4.5"/><path class="sil" fill="#141414"/></svg>
+<div class="txt"><div data-on="ready"><h3>Taricha wants to cross to your computer</h3><p>21 MB, just for you, no administrator password.</p></div>
+<div data-on="busy"><h3>Please wait, newt crossing</h3><p class="step">Looking both ways</p></div>
+<div data-on="done"><h3>Taricha made it across</h3><label><input type="checkbox" checked>Put Taricha on my desktop</label></div></div>
+<div class="side"><div data-on="ready"><button class="go" data-go>Let it cross</button><br><button class="link">Change folder</button></div><div data-on="done"><button class="go" data-again>Open Taricha</button></div></div></div></div></div></div>
+<div><h2>2. Taricha crossing</h2><p>In spring, some roads get signs because newts walk across them to their pond. Here the newt walks from one side of your road to the other. How far it got is how far the installation got.</p><p class="note">The one people will remember, and tell others about. Playful, so less like a serious engineering tool.</p></div></section>
+
+<section class="c" id="d3"><div class="win ready"><div class="bar"></div><div class="in"><canvas></canvas>
+<div class="ui"><div data-on="ready"><h3>Taricha is looking for a pond</h3><p>Your computer looks like a good one.</p></div><div data-on="busy"><h3>Swimming in</h3><p class="step">Unpacking Taricha</p></div><div data-on="done"><h3>At home</h3><p>Taricha is installed and ready to open.</p></div></div>
+<div class="ui foot"><div data-on="ready"><div class="row" style="display:flex"><button class="go" data-go>Install</button><button class="link">Change folder</button></div><p class="path">21 MB in C:\Users\me\AppData\Local\Taricha</p></div>
+<div data-on="done"><label style="margin-bottom:12px"><input type="checkbox" checked>Put Taricha on my desktop</label><button class="go" data-again>Open Taricha</button></div></div></div></div>
+<div><h2>3. The pond</h2><p>A pond at night, seen from above. The newt swims from leaf to leaf, and a water lily opens for each part that is in place. At the end it rests on the last leaf.</p><p class="note">The calm, beautiful one. It takes the most drawing to make it look this good in the real installer.</p></div></section>
+
+<section class="d" id="d4"><div class="win ready"><div class="bar"></div><div class="in"><canvas width="96" height="164"></canvas>
+<div class="ui"><div data-on="ready"><h3>Hello! Welcome to Taricha.</h3><p>This program will put Taricha on your computer. It takes a few seconds and 21 MB of space.</p><p>Taricha goes into this folder:</p><div class="field">C:\Users\me\AppData\Local\Taricha</div><p>If that's fine with you, click Install. Nothing is changed until you do.</p></div>
+<div data-on="busy"><h3>Copying Taricha</h3><p class="step">Getting the box open...</p><div class="blocks"></div><p>You don't have to do anything. This is a good moment to stretch your legs.</p></div>
+<div data-on="done"><h3>All done!</h3><p>Taricha is now on your computer. You can also find it in the Start menu.</p><label><input type="checkbox" checked>Put Taricha on my desktop</label><p style="margin-top:14px">Thank you for trying it.</p></div></div>
+<div class="ui foot"><div class="row" data-on="ready"><button>Folder...</button><button class="go" data-go>Install</button><button>Cancel</button></div><div class="row" data-on="busy"><button data-again>Cancel</button></div><div class="row" data-on="done"><button class="go" data-again>Open Taricha</button></div></div></div></div>
+<div><h2>4. Setup, like it used to be</h2><p>The setup windows from the nineties: gray, square, and friendly. It says hello, tells you what it's going to do and asks first. The pixel newt carries the files from the disk to the computer.</p><p class="note">You said old apps talked to people more. This is that idea. Easy to build, since the installer already works this way underneath.</p></div></section>
+
+<section class="e" id="d5"><div class="win ready"><div class="bar"></div><div class="in"><canvas></canvas>
+<div class="ui"><div><div data-on="ready"><h3>Taricha, a maker's companion</h3><p class="path">Will live in C:\Users\me\AppData\Local\Taricha</p></div><div data-on="busy"><h3>Taking notes</h3><p class="path step">Unpacking</p></div><div data-on="done"><h3>Common on this computer from today</h3><label class="path"><input type="checkbox" checked>Put Taricha on my desktop</label></div></div>
+<div class="row" data-on="ready"><button class="link">Change folder</button><button class="go" data-go>Install</button></div><div class="row" data-on="done"><button class="go" data-again>Open Taricha</button></div></div></div></div>
+<div><h2>5. A page from a field guide</h2><p>Like a plate in an old nature book. While Taricha installs, the notes are written around the animal one by one, and each names something the app can do. When the page is full, it's ready.</p><p class="note">The only one that explains what Taricha is while you wait. Quiet and a bit bookish.</p></div></section>
+</main>
+<script>
+'use strict';
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const TAU = Math.PI * 2, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const ease = (t) => t * t * (3 - 2 * t);
+/* The newt, seen from above. at(d) is the way it goes; its nose is at `nose`. */
+const W = [[0,0],[.012,.026],[.04,.045],[.08,.055],[.115,.05],[.15,.038],[.19,.043],[.27,.054],[.35,.055],[.42,.045],[.48,.033],[.56,.026],[.7,.021],[.85,.013],[1,.001]];
+const wide = (s) => { let i = 1; while (i < W.length - 1 && W[i][0] < s) i++; const [a, x] = W[i - 1], [b, y] = W[i]; return x + (y - x) * ease(clamp((s - a) / (b - a))); };
+const LOOK = { body: '#ea6a1d', leg: '#c44c10', back: '#f9a35c', rim: '#3a1509', dot: '#f7c33c', eye: '#f7c33c' };
+function newt(g, at, nose, L, step, o = {}) {
+  const c = { ...LOOK, ...o }, N = 70, sp = [], sway = o.sway ?? .022;
+  const raw = (s) => { const d = nose - s * L, p = at(d), q = at(d + 1), l = Math.hypot(q.x - p.x, q.y - p.y) || 1, nx = -(q.y - p.y) / l, ny = (q.x - p.x) / l;
+    const w = Math.sin(s * 8.4 + step) * L * sway * (.35 + s * 1.9); return { x: p.x + nx * w, y: p.y + ny * w }; };
+  for (let i = 0; i <= N; i++) sp.push(raw(i / N));
+  const dir = (i) => { const a = sp[Math.max(0, i - 1)], b = sp[Math.min(N, i + 1)], l = Math.hypot(a.x - b.x, a.y - b.y) || 1; return { x: (a.x - b.x) / l, y: (a.y - b.y) / l }; };
+  const spot = (s, side) => { const i = Math.round(s * N), d = dir(i), p = sp[i]; return { x: p.x - d.y * side * L, y: p.y + d.x * side * L, d }; };
+  g.lineCap = g.lineJoin = 'round';
+  const legs = () => { for (const [s, k] of [[.19, 0], [.45, 1]]) for (const side of [-1, 1]) {
+    const swing = Math.sin(step * 1 + (side > 0 ? Math.PI : 0) + k * Math.PI) * (o.still ? .25 : 1), h = spot(s, side * .028), d = h.d, n = { x: -d.y * side, y: d.x * side };
+    const f = (k ? -.032 : .03) + swing * .034, el = { x: h.x + n.x * L * .062 + d.x * L * (k ? .016 : -.012 + swing * .008), y: h.y + n.y * L * .062 + d.y * L * (k ? .016 : -.012 + swing * .008) }, ft = { x: el.x + n.x * L * .035 + d.x * L * f, y: el.y + n.y * L * .035 + d.y * L * f };
+    g.strokeStyle = c.leg; g.lineWidth = L * .024; g.beginPath(); g.moveTo(h.x, h.y); g.lineTo(el.x, el.y); g.lineTo(ft.x, ft.y); g.stroke();
+    const a = Math.atan2(n.y * .75 + d.y * (.55 + swing * .3), n.x * .75 + d.x * (.55 + swing * .3)); g.lineWidth = L * .0095;
+    for (let t = 0; t < 4 + k; t++) { const r = a + (t - (3 + k) / 2) * .42; g.beginPath(); g.moveTo(ft.x, ft.y); g.lineTo(ft.x + Math.cos(r) * L * .032, ft.y + Math.sin(r) * L * .032); g.stroke(); } } };
+  const shape = (k, from = 0, to = 1) => { g.beginPath(); const a = Math.round(from * N), b = Math.round(to * N);
+    for (let i = a; i <= b; i++) { const p = spot(i / N, wide(i / N) * k); g.lineTo(p.x, p.y); } for (let i = b; i >= a; i--) { const p = spot(i / N, -wide(i / N) * k); g.lineTo(p.x, p.y); } g.closePath(); };
+  if (o.shadow) { g.save(); g.translate(L * .012, L * .02); g.fillStyle = o.shadow; shape(1); g.fill(); g.restore(); }
+  legs(); g.fillStyle = c.body; shape(1); g.fill();
+  if (o.flat) return spot;
+  g.fillStyle = c.back; shape(.3, .13, .93); g.fill();
+  for (let i = 0; i < 9; i++) { const s = .2 + i * .068, p = spot(s, wide(s) * .62 * (i % 2 ? 1 : -1)), r = L * (.0105 - i * .0005); g.fillStyle = c.rim; g.beginPath(); g.arc(p.x, p.y, r, 0, TAU); g.fill(); g.fillStyle = c.dot; g.beginPath(); g.arc(p.x, p.y, r * .5, 0, TAU); g.fill(); }
+  for (const side of [-1, 1]) { const p = spot(.055, side * .036); g.fillStyle = c.eye; g.beginPath(); g.arc(p.x, p.y, L * .0145, 0, TAU); g.fill(); g.fillStyle = '#1c0f0a'; g.beginPath(); g.arc(p.x, p.y, L * .0078, 0, TAU); g.fill(); }
+  return spot;
+}
+const line = (y, tilt = 0) => (d) => ({ x: d, y: y + d * tilt });
+/* The same numbers each time, so leaves and grass stay where they are. */
+const seeded = (n) => () => ((n = (n * 16807) % 2147483647) / 2147483647);
+const poly = (pts) => { const at = [0]; const P = []; const cr = (a, b, c, d, t) => .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3);
+  for (let i = 0; i < pts.length - 1; i++) for (let k = 0; k < 40; k++) { const q = (j) => pts[clamp(i + j, 0, pts.length - 1)], t = k / 40; P.push({ x: cr(q(-1)[0], q(0)[0], q(1)[0], q(2)[0], t), y: cr(q(-1)[1], q(0)[1], q(1)[1], q(2)[1], t) }); }
+  P.push({ x: pts.at(-1)[0], y: pts.at(-1)[1] }); for (let i = 1; i < P.length; i++) at.push(at[i - 1] + Math.hypot(P[i].x - P[i - 1].x, P[i].y - P[i - 1].y));
+  const f = (d) => { d = clamp(d, 0, at.at(-1) - .01); let a = 0, b = at.length - 1; while (b - a > 1) { const m = (a + b) >> 1; at[m] <= d ? a = m : b = m; } const t = (d - at[a]) / (at[b] - at[a]); return { x: P[a].x + (P[b].x - P[a].x) * t, y: P[a].y + (P[b].y - P[a].y) * t }; };
+  f.length_ = at.at(-1); return f; };
+
+const LOGO = document.querySelector('.a .art svg');
+const BAR = (t) => `<svg class="i" viewBox="0.6 6.9 230.1 230.1">${LOGO.innerHTML}</svg><span>${t}</span><b><svg viewBox="0 0 10 10"><path d="M0 5h10"/></svg></b><b><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10"/></svg></b>`;
+for (const b of document.querySelectorAll('.bar')) b.innerHTML = BAR('Taricha Setup');
+
+const PICS = {
+  a: (() => { // the icon in color, uncovered by a level that rises evenly
+    const art = LOGO.innerHTML, TOP = 12, LOW = 231;
+    LOGO.innerHTML = `<defs><clipPath id="m"><rect class="level" x="0" y="0" width="240" height="240"/></clipPath></defs><g class="ghost">${art}</g><g clip-path="url(#m)">${art}</g>`;
+    LOGO.setAttribute('width', '100%'); LOGO.setAttribute('height', '100%');
+    const DARK = { '#c44c10': '#2c1d15', '#ea6a1d': '#33221a', '#f9a35c': '#3f2c21', '#f7c33c': '#4b372a', '#3a1509': '#120b08', '#1c0f0a': '#120b08' };
+    for (const p of LOGO.querySelectorAll('.ghost *')) for (const k of ['fill', 'stroke']) if (DARK[p.getAttribute(k)]) p.setAttribute(k, DARK[p.getAttribute(k)]);
+    const level = LOGO.querySelector('.level'), pct = document.querySelector('.a .pct');
+    return (st, p) => { const v = st === 'ready' ? 0 : st === 'done' ? 1 : p; level.setAttribute('y', LOW - v * (LOW - TOP)); pct.textContent = Math.round(v * 100); };
+  })(),
+  b: (() => { let bg;
+    const back = (w, h, k) => { const c = document.createElement('canvas'); c.width = w * k; c.height = h * k; const g = c.getContext('2d'); g.scale(k, k); const r = seeded(77);
+      g.fillStyle = '#4f7034'; g.fillRect(0, 0, w, h); for (let i = 0; i < 1500; i++) { const x = r() * w, y = r() * h; g.strokeStyle = ['#5e823e', '#43602c', '#6b9147', '#3c5827'][i % 4]; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + r() * 4 - 2, y - 5, x + r() * 8 - 4, y - 7 - r() * 6); g.stroke(); }
+      const L = 176, R = 464; g.fillStyle = '#8c7f66'; g.fillRect(L - 9, 0, R - L + 18, h); g.fillStyle = '#4a4c50'; g.fillRect(L, 0, R - L, h);
+      for (let i = 0; i < 2600; i++) { g.fillStyle = r() < .5 ? 'rgba(255,255,255,.055)' : 'rgba(0,0,0,.13)'; g.fillRect(L + r() * (R - L), r() * h, 1.6, 1.6); }
+      g.fillStyle = 'rgba(0,0,0,.10)'; for (const x of [212, 268, 356, 412]) g.fillRect(x, 0, 24, h);
+      g.fillStyle = '#e9e6da'; g.fillRect(L + 8, 0, 4, h); g.fillRect(R - 12, 0, 4, h); for (let y = -14; y < h; y += 74) g.fillRect(317, y, 6, 42);
+      for (let i = 0; i < 26; i++) { const x = r() < .5 ? r() * 170 : 470 + r() * 170, y = r() * h; g.save(); g.translate(x, y); g.rotate(r() * 6); g.fillStyle = ['#b5562a', '#c98a2c', '#8f4a22'][i % 3]; g.beginPath(); g.moveTo(-9, 0); g.quadraticCurveTo(0, -7, 9, 0); g.quadraticCurveTo(0, 7, -9, 0); g.fill(); g.restore(); }
+      for (const [x, y, s] of [[38, 34, 17], [598, 196, 20], [560, 22, 12], [112, 214, 13]]) { g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.ellipse(x + 3, y + 4, s, s * .72, .4, 0, TAU); g.fill(); g.fillStyle = '#90918a'; g.beginPath(); g.ellipse(x, y, s, s * .72, .4, 0, TAU); g.fill(); g.fillStyle = '#a9aaa2'; g.beginPath(); g.ellipse(x - s * .2, y - s * .2, s * .55, s * .32, .4, 0, TAU); g.fill(); }
+      return c; };
+    return (st, p, t, g, w, h, k) => { bg ??= back(w, h, k); g.drawImage(bg, 0, 0, w, h); const v = st === 'ready' ? 0 : st === 'done' ? 1 : p, x = 158 + v * 466; const way = (d) => ({ x: d, y: 122 + Math.sin(d / 70) * 7 });
+      newt(g, way, x, 150, st === 'busy' ? -x / 7 : t * (still ? 0 : .9), { shadow: 'rgba(0,0,0,.28)', still: st !== 'busy', sway: st === 'busy' ? .022 : .014 }); }; })(),
+  c: (() => { const pads = [[352, 330, 44], [506, 334, 38], [590, 226, 42], [470, 170, 36], [560, 74, 48]], way = poly([[-190, 190], [-60, 226], [120, 206], [270, 226], [400, 268], [520, 270], [540, 214], [520, 150], [440, 100], [470, 46], [560, 74]]), marks = [.40, .55, .69, .81, .93]; let bg, ripples = [], last = 0;
+    const back = (w, h, k) => { const c = document.createElement('canvas'); c.width = w * k; c.height = h * k; const g = c.getContext('2d'); g.scale(k, k); const r = seeded(9); g.fillStyle = '#0f3b3f'; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 26; i++) { const x = r() * w, y = r() * h; g.fillStyle = i % 2 ? 'rgba(24,82,80,.28)' : 'rgba(6,30,36,.30)'; g.beginPath(); g.ellipse(x, y, 60 + r() * 90, 14 + r() * 22, -.25, 0, TAU); g.fill(); }
+      const gl = g.createRadialGradient(330, 64, 4, 330, 64, 120); gl.addColorStop(0, 'rgba(243,241,220,.30)'); gl.addColorStop(1, 'rgba(243,241,220,0)'); g.fillStyle = gl; g.fillRect(200, 0, 260, 200); g.fillStyle = '#e9ead2'; g.beginPath(); g.arc(330, 64, 21, 0, TAU); g.fill(); g.fillStyle = '#0f3b3f'; for (const [y, a] of [[56, 1.6], [66, 2.2], [75, 1.8]]) { g.beginPath(); g.ellipse(330, y, 21, a, 0, 0, TAU); g.fill(); }
+      for (let i = 0; i < 34; i++) { const x = -6 + r() * 26 + (i % 2 ? 0 : w - 20), y = h + 10; g.strokeStyle = ['#1c5a47', '#27704f', '#164a40'][i % 3]; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + r() * 12 - 6, y - 40, x + (r() - .5) * 50, y - 60 - r() * 70); g.stroke(); } return c; };
+    const pad = (g, [x, y, r], turn, bright) => { g.save(); g.translate(x, y); g.fillStyle = 'rgba(3,20,24,.4)'; g.beginPath(); g.ellipse(4, 6, r, r * .93, 0, 0, TAU); g.fill(); g.rotate(turn); g.fillStyle = bright ? '#4f9a58' : '#377a4d'; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, r, .22, TAU - .22); g.closePath(); g.fill(); g.strokeStyle = bright ? '#79b96f' : '#4e9159'; g.lineWidth = 1.3; for (let i = 1; i < 12; i++) { const a = .22 + i * (TAU - .44) / 12; g.beginPath(); g.moveTo(Math.cos(a) * 5, Math.sin(a) * 5); g.lineTo(Math.cos(a) * r * .86, Math.sin(a) * r * .86); g.stroke(); } g.restore(); };
+    const lily = (g, x, y, o) => { if (o <= 0) return; for (const [n, r, f] of [[9, 21, '#f7d9d2'], [8, 15, '#fbeee4'], [6, 9, '#fff8ee']]) for (let i = 0; i < n; i++) { g.save(); g.translate(x, y); g.rotate(i * TAU / n + r); g.fillStyle = f; g.strokeStyle = 'rgba(190,110,100,.35)'; g.lineWidth = .7; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(r * .5, -r * .36 * o, r * o, 0); g.quadraticCurveTo(r * .5, r * .36 * o, 0, 0); g.fill(); g.stroke(); g.restore(); } g.fillStyle = '#f7c33c'; g.beginPath(); g.arc(x, y, 4.2 * o, 0, TAU); g.fill(); };
+    return (st, p, t, g, w, h, k) => { bg ??= back(w, h, k); g.drawImage(bg, 0, 0, w, h); const v = st === 'ready' ? 0 : st === 'done' ? 1 : p, a = 380, d = a + v * (way.length_ - a - 1), q = way(d); if (st !== 'busy') ripples = [];
+      if (st === 'busy' && t - last > .32) { last = t; const b = way(d - 40); ripples.push([b.x, b.y, t]); } if (t < last) last = t; ripples = ripples.filter((r) => t - r[2] < 2.4);
+      for (const [x, y, s] of ripples) { const e = (t - s) / 2.4; g.strokeStyle = `rgba(207,227,214,${.34 * (1 - e)})`; g.lineWidth = 1.4; g.beginPath(); g.ellipse(x, y, 10 + e * 46, 7 + e * 34, 0, 0, TAU); g.stroke(); }
+      pads.forEach((o, i) => pad(g, o, i * 1.9 + .6, v > marks[i])); 
+      newt(g, way, d, 168, st === 'busy' ? -d / 9 : t * (still ? 0 : .8), { shadow: 'rgba(3,20,24,.4)', still: st !== 'busy', sway: st === 'busy' ? .03 : .014 });
+      pads.forEach(([x, y, r], i) => lily(g, x + r * (i === 4 ? .75 : .1), y + r * (i === 4 ? .62 : .1), ease(clamp((v - marks[i]) / .07)))); }; })(),
+  d: (() => { let sky; return (st, p, t, g) => { const w = 96, h = 164, v = st === 'ready' ? 0 : st === 'done' ? 1 : p; g.imageSmoothingEnabled = false;
+    if (sky) g.putImageData(sky, 0, 0); else for (let y = 0; y < h; y++) for (let x = 0; x < w; x += 2) { const e = y / h + (((x >> 1) + y) % 2 ? .07 : -.07); g.fillStyle = e < .28 ? '#0a0f52' : e < .55 ? '#12307c' : e < .8 ? '#1a5ba6' : '#2b86c5'; g.fillRect(x, y, 2, 1); }
+    sky ??= g.getImageData(0, 0, w, h);
+    const box = (x, y, a, b, c) => { g.fillStyle = c; g.fillRect(x, y, a, b); };
+    // the disk
+    box(7, 16, 30, 30, '#101010'); box(8, 17, 28, 28, '#3a3a44'); box(14, 17, 16, 10, '#b9bcc4'); box(24, 19, 4, 6, '#3a3a44'); box(12, 31, 20, 14, '#efe9d8'); box(14, 34, 16, 1, '#c4501a'); box(14, 37, 16, 1, '#8a8a8a'); box(14, 40, 11, 1, '#8a8a8a');
+    // the computer
+    box(50, 116, 40, 32, '#101010'); box(51, 117, 38, 30, '#d8d2bf'); box(55, 121, 30, 21, '#101010'); box(56, 122, 28, 19, v >= 1 ? '#f0742a' : '#0c5a4c'); if (v >= 1) { box(63, 127, 3, 4, '#1c0f0a'); box(73, 127, 3, 4, '#1c0f0a'); box(64, 134, 11, 1, '#1c0f0a'); box(63, 133, 1, 1, '#1c0f0a'); box(75, 133, 1, 1, '#1c0f0a'); } else for (let i = 0; i < Math.floor(v * 5); i++) box(58, 124 + i * 3, 14 + (i * 7) % 11, 1, '#9fe0b0'); box(46, 149, 48, 8, '#101010'); box(47, 150, 46, 6, '#d8d2bf'); box(80, 152, 9, 2, '#8a8370'); box(50, 152, 3, 2, v >= 1 ? '#3fae49' : '#8a8370');
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const q = c.getContext('2d'); const way = poly([[86, -40], [62, 8], [60, 34], [30, 62], [38, 90], [70, 104], [68, 132], [68, 160]]);
+    const trips = 3, u = v * trips, part = u % 1, there = st === 'busy' ? (part < .72 ? part / .72 : (1 - part) / .28) : v >= 1 ? .56 : .32, nose = 72 + there * 116;
+    if (!(v >= 1)) { q.save(); newt(q, way, nose, 66, st === 'busy' ? -nose / 3 + t * 6 : t * (still ? 0 : 1), { sway: .03, still: st !== 'busy', eye: '#ffe14a' }); q.restore();
+      const im = q.getImageData(0, 0, w, h); for (let i = 3; i < im.data.length; i += 4) im.data[i] = im.data[i] > 105 ? 255 : 0; q.putImageData(im, 0, 0); g.drawImage(c, 0, 0);
+      if (st === 'busy' && part < .72) { const n = way(nose + 5); box(Math.round(n.x) - 4, Math.round(n.y) - 3, 9, 8, '#101010'); box(Math.round(n.x) - 3, Math.round(n.y) - 2, 7, 6, '#fff'); box(Math.round(n.x) - 2, Math.round(n.y), 5, 1, '#8a8a8a'); } } }; })(),
+  e: (() => { const way = poly([[640, 188], [560, 176], [500, 120], [430, 112], [380, 168], [310, 190], [240, 150], [180, 122], [120, 128]]);
+    const NOTES = [['An AI assistant', 'that runs on this computer', 44, 40, .05, 'left'], ['74 bridges', 'to the apps you already use', 262, 38, .27, 'left'], ['Connections', 'save in one app, see it in another', 72, 262, .43, 'left'], ['Formulas', 'with units, the same in every app', 424, 232, .62, 'left'], ['Undo', 'and older versions of your files', 436, 40, .84, 'left']];
+    return (st, p, t, g, w, h) => { const v = st === 'ready' ? 0 : st === 'done' ? 1 : p; g.fillStyle = '#dfe6d3'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(38,51,31,.35)'; g.lineWidth = 1; g.strokeRect(14.5, 12.5, w - 29, 283);
+      const spot = newt(g, way, way.length_ - 4, 500, still ? 0 : t * .5, { still: true, sway: .004, shadow: 'rgba(38,51,31,.13)' }); g.textAlign = 'left';
+      NOTES.forEach(([a, b, x, y, s, _], i) => { const e = clamp((v - i * .19) / .17); if (!e) return; const q = spot(s, 0), up = y < 150, sx = x + 12, sy = up ? y + 26 : y - 18, l = ease(clamp(e / .45)); g.strokeStyle = '#26331f'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + (q.x - sx) * l, sy + (q.y - sy) * l); g.stroke(); if (l >= 1) { g.fillStyle = '#26331f'; g.beginPath(); g.arc(q.x, q.y, 3, 0, TAU); g.fill(); }
+        const n = Math.round(clamp((e - .35) / .65) * (a.length + b.length)); g.fillStyle = '#26331f'; g.font = '19px "Palatino Linotype",Palatino,serif'; g.fillText(a.slice(0, n), x, y); g.font = 'italic 14px "Palatino Linotype",Palatino,serif'; g.fillText(b.slice(0, Math.max(0, n - a.length)), x, y + 17); }); }; })(),
+};
+/* The newt on the road sign */
+{ const cmds = []; const c = document.createElement('canvas'); c.width = c.height = 400; const g = c.getContext('2d'); g.scale(4, 4); newt(g, poly([[18, 60], [34, 58], [50, 50], [66, 44], [90, 40]]), 62, 60, 1, { flat: true, body: '#141414', leg: '#141414', sway: .03 });
+  const im = document.createElementNS('http://www.w3.org/2000/svg', 'image'); im.setAttribute('href', c.toDataURL()); im.setAttribute('width', 100); im.setAttribute('height', 100); document.querySelector('.b .sil').replaceWith(im); }
+document.querySelector('.d .blocks').innerHTML = '<i></i>'.repeat(22);
+const STEPS = { b: ['Looking both ways', 'Halfway there', 'Almost at the other side'], c: ['Unpacking Taricha', 'Putting it in the Start menu', 'Settling in'], d: ['Getting the box open...', 'Carrying the files over...', 'Putting everything in its place...'], e: ['Unpacking Taricha', 'Adding it to the Start menu', 'Nearly full'] };
+const all = [...document.querySelectorAll('section')].map((s) => { const k = s.classList[0], win = s.querySelector('.win'), cv = s.querySelector('canvas'); const o = { k, win, cv, st: 'ready', from: 0, hold: null };
+  if (cv && k !== 'd') { o.w = cv.clientWidth || 640; o.h = cv.clientHeight; o.r = devicePixelRatio || 1; cv.width = o.w * o.r; cv.height = o.h * o.r; }
+  s.addEventListener('click', (e) => { if (e.target.closest('[data-go]')) set(o, 'busy'); else if (e.target.closest('[data-again]')) set(o, 'ready'); }); return o; });
+const TIME = 9;
+function set(o, st, hold = null) { o.st = st; o.hold = hold; o.from = performance.now() / 1000; o.win.className = 'win ' + st; o.drawn = false; }
+let shown = 0;
+function draw(now) { requestAnimationFrame(draw); if (now - shown < 30) return; shown = now; const t = now / 1000; for (const o of all) { const r = o.win.getBoundingClientRect(); if (o.drawn && (o.st !== 'busy' || o.hold != null || r.bottom < 0 || r.top > innerHeight)) { if (o.st === 'busy' && o.hold == null && (t - o.from) / TIME >= 1) set(o, 'done'); continue; } o.drawn = true;
+    const p = o.st === 'busy' ? o.hold ?? clamp((t - o.from) / TIME) : 0; const g = o.cv?.getContext('2d'); if (g && o.k !== 'd') g.setTransform(o.r, 0, 0, o.r, 0, 0); PICS[o.k](o.st, p, t, g, o.w, o.h, o.r);
+    if (o.st === 'busy') { const s = o.win.querySelector('.step'); if (s && STEPS[o.k]) { const x = STEPS[o.k][Math.min(2, Math.floor(p * 3))]; if (s.textContent !== x) s.textContent = x; } if (o.k === 'd') o.win.querySelectorAll('.blocks i').forEach((b, i, a) => { b.style.visibility = i < p * a.length ? 'visible' : ''; }); if (p >= 1) set(o, 'done'); } } }
+const show = (st, hold) => { for (const o of all) set(o, st, hold); for (const b of document.querySelectorAll('[data-all]')) b.setAttribute('aria-pressed', b.dataset.all === st); };
+document.querySelector('.all').addEventListener('click', (e) => { const b = e.target.closest('[data-all]'); if (b) show(b.dataset.all); });
+const q = new URLSearchParams(location.search); if (q.has('st')) show(q.get('st'), q.has('p') ? +q.get('p') : null);
+requestAnimationFrame(draw);
+</script></body></html>

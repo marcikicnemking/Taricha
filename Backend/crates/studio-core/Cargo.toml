@@ -1,0 +1,34 @@
+[package]
+name = "studio-core"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[dependencies]
+ai-client = { path = "../ai-client" }
+store = { path = "../store" }
+workspace = { path = "../workspace" }
+bridge-hub = { path = "../bridge-hub" }
+runner = { path = "../runner" }
+formats = { path = "../formats" }
+glue = { path = "../glue" }
+packs = { path = "../packs" }
+uuid = { workspace = true, features = ["v4"] }
+anyhow = { workspace = true }
+tokio = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+futures-util = "0.3"
+base64 = "0.23"
+pdf-extract = "0.12"
+portable-pty = "0.8"
+flate2 = "1"
+regex = "1"
+crc32fast = "1"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSError", "NSFileManager", "NSString", "NSURL"] }
+
+[[bin]]
+name = "studio-core"
+path = "src/main.rs"

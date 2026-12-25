@@ -1,0 +1,57 @@
+# Architecture skill pack.
+id = "architecture"
+name = "Architecture"
+version = "0.2.0"
+discipline = "architecture"
+about = "Room sizes, drawing scale and stairs."
+guide = "Give sizes in millimetres and areas in square metres. Building rules differ by country: ask which one applies."
+formulas = '''
+floor_area = room_length * room_width in m^2
+wall_area = 2 * (room_length + room_width) * room_height in m^2
+room_volume = floor_area * room_height in m^3
+length_on_paper = room_length / drawing_scale in mm
+steps = ceil(storey_height / step_rise - 1e-6)
+step_height = storey_height / steps in mm
+step_depth = 630 mm - 2 * step_height in mm   # two rises and a tread make a stride
+'''
+
+[[fields]]
+name = "drawing_scale"
+label = "Drawing scale, 1 to"
+type = "number"
+default = "100"
+
+[[fields]]
+name = "room_length"
+label = "Room length"
+type = "number"
+default = "5"
+unit = "m"
+
+[[fields]]
+name = "room_width"
+label = "Room width"
+type = "number"
+default = "4"
+unit = "m"
+
+[[fields]]
+name = "room_height"
+label = "Room height"
+type = "number"
+default = "2.6"
+unit = "m"
+
+[[fields]]
+name = "storey_height"
+label = "Floor to floor"
+type = "number"
+default = "2.8"
+unit = "m"
+
+[[fields]]
+name = "step_rise"
+label = "Rise of a step, about"
+type = "number"
+default = "175"
+unit = "mm"

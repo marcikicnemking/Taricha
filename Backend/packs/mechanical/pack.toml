@@ -1,0 +1,47 @@
+# Mechanical Engineering skill pack.
+id = "mechanical"
+name = "Mechanical Engineering"
+version = "0.2.0"
+discipline = "mechanical"
+about = "A round shaft that turns."
+guide = "Give sizes in millimetres and stress in MPa. Point out fatigue, keyways and other places where stress gathers."
+formulas = '''
+shear_stress = 16 * torque / (pi * shaft_diameter^3) in MPa
+shear_limit = {shaft_material}.strength / sqrt(3) / shaft_safety in MPa
+shaft_use = shear_stress / shear_limit in percent   # over 100 is too much. Only for metals that bend before they break
+shaft_power = torque * shaft_speed in kW
+smallest_diameter = (16 * torque / (pi * shear_limit))^(1/3) in mm
+'''
+
+[[fields]]
+name = "shaft_material"
+label = "Material"
+type = "material"
+default = "steel"
+
+[[fields]]
+name = "torque"
+label = "Torque"
+type = "number"
+default = "100"
+unit = "Nm"
+
+[[fields]]
+name = "shaft_diameter"
+label = "Shaft diameter"
+type = "number"
+default = "25"
+unit = "mm"
+
+[[fields]]
+name = "shaft_speed"
+label = "Speed"
+type = "number"
+default = "1500"
+unit = "rpm"
+
+[[fields]]
+name = "shaft_safety"
+label = "Safety factor"
+type = "number"
+default = "2"

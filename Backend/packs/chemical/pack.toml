@@ -1,0 +1,55 @@
+# Chemical Engineering skill pack.
+id = "chemical"
+name = "Chemical Engineering"
+version = "0.2.0"
+discipline = "chemical"
+about = "Flow, pressure and heat in a pipe."
+guide = "Say which correlation is used and the range it holds for. Point out hazards of the medium."
+formulas = '''
+flow_speed = 4 * flow / (pi * pipe_diameter^2) in m/s
+reynolds = {medium}.density * flow_speed * pipe_diameter / viscosity
+friction = max(64 / reynolds, 0.316 / reynolds^0.25)   # smooth pipe, reynolds under 2300 or 4000 to 100000
+pressure_loss = friction * pipe_length / pipe_diameter * {medium}.density * flow_speed^2 / 2 in kPa
+heating_power = flow * {medium}.density * {medium}.heat * warming in kW
+'''
+
+[[fields]]
+name = "medium"
+label = "Liquid or gas"
+type = "material"
+default = "water"
+
+[[fields]]
+name = "pipe_diameter"
+label = "Pipe, inside"
+type = "number"
+default = "50"
+unit = "mm"
+
+[[fields]]
+name = "pipe_length"
+label = "Pipe length"
+type = "number"
+default = "20"
+unit = "m"
+
+[[fields]]
+name = "flow"
+label = "Flow"
+type = "number"
+default = "2"
+unit = "m^3/h"
+
+[[fields]]
+name = "viscosity"
+label = "Viscosity (water 1, air 0.018)"
+type = "number"
+default = "1"
+unit = "cP"
+
+[[fields]]
+name = "warming"
+label = "Warmed by"
+type = "number"
+default = "10"
+unit = "K"

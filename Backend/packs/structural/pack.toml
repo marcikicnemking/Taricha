@@ -1,0 +1,62 @@
+# Structural Engineering skill pack.
+id = "structural"
+name = "Structural Engineering"
+version = "0.2.0"
+discipline = "structural"
+about = "A beam on two supports with an even load."
+guide = "A first size only, for metal and wood: concrete needs steel in it and its own calculation. Name the code used (Eurocode, AISC and so on) and say that a licensed engineer checks a real building."
+formulas = '''
+beam_inertia = beam_width * beam_height^3 / 12 in mm^4
+beam_moment = beam_load * span^2 / 8 in kNm
+beam_stress = beam_moment * beam_height / 2 / beam_inertia in MPa
+stress_use = beam_stress / ({beam_material}.strength / beam_safety) in percent   # over 100 is too much. For metal and wood: plain concrete cracks at a tenth of its strength
+beam_bend = 5 * beam_load * span^4 / (384 * {beam_material}.stiffness * beam_inertia) in mm
+bend_use = beam_bend / (span / bend_limit) in percent
+beam_weight = beam_width * beam_height * span * {beam_material}.density in kg   # not in the load above
+'''
+
+[[fields]]
+name = "beam_material"
+label = "Material"
+type = "material"
+default = "steel"
+
+[[fields]]
+name = "span"
+label = "Span"
+type = "number"
+default = "6"
+unit = "m"
+
+[[fields]]
+name = "beam_load"
+label = "Load along the beam"
+type = "number"
+default = "5"
+unit = "kN/m"
+
+[[fields]]
+name = "beam_width"
+label = "Beam width, solid"
+type = "number"
+default = "100"
+unit = "mm"
+
+[[fields]]
+name = "beam_height"
+label = "Beam height"
+type = "number"
+default = "200"
+unit = "mm"
+
+[[fields]]
+name = "beam_safety"
+label = "Safety factor"
+type = "number"
+default = "1.5"
+
+[[fields]]
+name = "bend_limit"
+label = "Bend limit: span divided by"
+type = "number"
+default = "250"

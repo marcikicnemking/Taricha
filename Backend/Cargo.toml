@@ -1,0 +1,51 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/studio-core",
+    "crates/ai-client",
+    "crates/store",
+    "crates/glue",
+    "crates/packs",
+    "crates/bridge-hub",
+    "crates/formats",
+    "crates/workspace",
+    "crates/runner",
+    "apps/desktop/src-tauri",
+]
+
+[workspace.dependencies]
+tokio = { version = "1", features = ["full"] }
+# Without HTTP/2 and with the TLS of the system.
+reqwest = { version = "0.13", default-features = false, features = ["json", "stream", "native-tls", "charset", "system-proxy"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+keyring = "2"
+tauri = { version = "2" }
+tracing = "0.1"
+uuid = "1"
+hmac = "0.12"
+sha2 = "0.10"
+anyhow = "1"
+
+# The app moves pictures and window positions many times a second: without
+# this, a development build feels slow.
+[profile.dev]
+opt-level = 1
+[profile.dev.package]
+serde = { opt-level = 3 }
+serde_json = { opt-level = 3 }
+memchr = { opt-level = 3 }
+base64 = { opt-level = 3 }
+flate2 = { opt-level = 3 }
+miniz_oxide = { opt-level = 3 }
+crc32fast = { opt-level = 3 }
+tokio = { opt-level = 3 }
+tauri = { opt-level = 3 }
+tauri-runtime = { opt-level = 3 }
+tauri-runtime-wry = { opt-level = 3 }
+wry = { opt-level = 3 }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = true

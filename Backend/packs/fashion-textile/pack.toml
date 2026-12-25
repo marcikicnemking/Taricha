@@ -1,0 +1,79 @@
+# Fashion & Textile skill pack.
+id = "fashion-textile"
+name = "Fashion & Textile"
+version = "0.2.0"
+discipline = "fashion-textile"
+about = "Fabric needed and garment weight."
+guide = "Give pattern sizes in centimetres. Say which way the grain runs, and allow for shrinkage."
+formulas = '''
+cut_area = garment_area + seam_length * seam_allowance in m^2   # with the seam allowance
+fabric_length = cut_area * garments / (fabric_width * layout_use) in m
+garment_weight = cut_area * fabric_weight in g
+fabric_total_weight = fabric_length * fabric_width * fabric_weight in kg
+'''
+
+[[fields]]
+name = "fabric_type"
+label = "Fabric"
+type = "text"
+default = "cotton twill"
+
+[[fields]]
+name = "color_way"
+label = "Colour"
+type = "text"
+default = "navy"
+
+[[fields]]
+name = "pattern_size"
+label = "Size"
+type = "text"
+default = "M"
+
+[[fields]]
+name = "fabric_weight"
+label = "Fabric weight"
+type = "number"
+default = "220"
+unit = "g/m^2"
+
+[[fields]]
+name = "fabric_width"
+label = "Fabric width"
+type = "number"
+default = "150"
+unit = "cm"
+
+[[fields]]
+name = "garment_area"
+label = "Pattern pieces of one garment, without seams"
+type = "number"
+default = "1.45"
+unit = "m^2"
+
+[[fields]]
+name = "seam_length"
+label = "All edges of the pieces together"
+type = "number"
+default = "10"
+unit = "m"
+
+[[fields]]
+name = "layout_use"
+label = "Fabric the layout uses"
+type = "number"
+default = "80"
+unit = "percent"
+
+[[fields]]
+name = "seam_allowance"
+label = "Seam allowance"
+type = "number"
+default = "1.5"
+unit = "cm"
+
+[[fields]]
+name = "garments"
+label = "Garments"
+type = "number"
+default = "10"

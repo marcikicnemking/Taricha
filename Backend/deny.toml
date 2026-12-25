@@ -1,0 +1,5 @@
+# For cargo deny in ci.yml.
+[advisories]
+# Security holes always stop the check. That nobody looks after a library any more only does for the ones Taricha
+# names itself: Tauri brings some old ones for Linux that nobody here can replace.
+unmaintained = "workspace"

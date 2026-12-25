@@ -1,0 +1,52 @@
+# 3D Animation skill pack.
+id = "3d-animation"
+name = "3D Animation"
+version = "0.2.0"
+discipline = "3d-animation"
+about = "Frames, length and render time."
+guide = "Give times as seconds and as frames. Keep frame rate and image size the same in every app."
+formulas = '''
+frames = frame_rate * duration
+frame_now = floor(t * frame_rate + 1e-6)   # t is the time in seconds
+render_total = frames * frame_render_time in h
+megapixels = image_width * image_height / 1e6
+'''
+
+[[fields]]
+name = "frame_rate"
+label = "Frames a second"
+type = "number"
+default = "24"
+unit = "Hz"
+
+[[fields]]
+name = "duration"
+label = "Length"
+type = "number"
+default = "10"
+unit = "s"
+
+[[fields]]
+name = "image_width"
+label = "Image width, pixels"
+type = "number"
+default = "1920"
+
+[[fields]]
+name = "image_height"
+label = "Image height, pixels"
+type = "number"
+default = "1080"
+
+[[fields]]
+name = "frame_render_time"
+label = "Render time of one frame"
+type = "number"
+default = "30"
+unit = "s"
+
+[[fields]]
+name = "engine"
+label = "Render engine"
+type = "text"
+default = "Blender Eevee"

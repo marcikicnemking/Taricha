@@ -1,0 +1,53 @@
+# Print skill pack.
+id = "print"
+name = "Print"
+version = "0.2.0"
+discipline = "print"
+about = "Pixels and paper weight."
+guide = "Colours for print are CMYK. Keep text 5 mm or more from the edge."
+formulas = '''
+pixels_wide = ceil((page_width + 2 * bleed) / (1 inch) * dots_per_inch)
+pixels_high = ceil((page_height + 2 * bleed) / (1 inch) * dots_per_inch)
+sheet_weight = page_width * page_height * paper_weight in g
+stack_weight = sheet_weight * sheets in kg
+'''
+
+[[fields]]
+name = "page_width"
+label = "Page width"
+type = "number"
+default = "210"
+unit = "mm"
+
+[[fields]]
+name = "page_height"
+label = "Page height"
+type = "number"
+default = "297"
+unit = "mm"
+
+[[fields]]
+name = "bleed"
+label = "Bleed"
+type = "number"
+default = "3"
+unit = "mm"
+
+[[fields]]
+name = "dots_per_inch"
+label = "Dots per inch"
+type = "number"
+default = "300"
+
+[[fields]]
+name = "paper_weight"
+label = "Paper"
+type = "number"
+default = "80"
+unit = "g/m^2"
+
+[[fields]]
+name = "sheets"
+label = "Sheets"
+type = "number"
+default = "500"

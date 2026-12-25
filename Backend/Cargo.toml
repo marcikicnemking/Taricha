@@ -23,7 +23,7 @@ keyring = "2"
 tauri = { version = "2" }
 tracing = "0.1"
 uuid = "1"
-hmac = "0.12"
+hmac = "0.13"
 sha2 = "0.10"
 anyhow = "1"
 

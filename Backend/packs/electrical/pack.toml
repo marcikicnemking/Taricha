@@ -1,0 +1,50 @@
+# Electrical Engineering skill pack.
+id = "electrical"
+name = "Electrical Engineering"
+version = "0.2.0"
+discipline = "electrical"
+about = "Current, cable and voltage drop."
+guide = "Assume single phase and a power factor of 1 unless told otherwise. Mains wiring is work for an electrician and follows local rules."
+formulas = '''
+load_current = load_power / voltage in A
+copper_resistivity = 0.0172 ohm * mm^2 / m   # at 20 °C, a fifth more in a hot cable
+cable_resistance = 2 * cable_length * copper_resistivity / cable_area in ohm   # there and back
+voltage_drop = load_current * cable_resistance in V
+voltage_drop_share = voltage_drop / voltage in percent
+energy_a_day = load_power * hours_a_day in kWh
+'''
+
+[[fields]]
+name = "voltage"
+label = "Voltage"
+type = "number"
+default = "230"
+unit = "V"
+
+[[fields]]
+name = "load_power"
+label = "Power of the load"
+type = "number"
+default = "1000"
+unit = "W"
+
+[[fields]]
+name = "cable_length"
+label = "Cable length, one way"
+type = "number"
+default = "20"
+unit = "m"
+
+[[fields]]
+name = "cable_area"
+label = "Copper in one wire"
+type = "number"
+default = "2.5"
+unit = "mm^2"
+
+[[fields]]
+name = "hours_a_day"
+label = "Used each day"
+type = "number"
+default = "8"
+unit = "h"

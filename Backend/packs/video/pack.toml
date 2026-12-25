@@ -1,0 +1,51 @@
+# Video skill pack.
+id = "video"
+name = "Video"
+version = "0.2.0"
+discipline = "video"
+about = "Frames, file size and compression."
+guide = "Keep one frame rate for the whole timeline. Name the colour space of the footage and of the export."
+formulas = '''
+frames = frame_rate * video_length
+gigabytes = megabits_a_second * video_length / (8000 s)
+raw_megabits = image_width * image_height * 24 * frame_rate * 1 s / 1e6   # a second, 8 bits a colour
+compression = raw_megabits / megabits_a_second
+'''
+
+[[fields]]
+name = "codec"
+label = "Codec"
+type = "text"
+default = "H.264"
+
+[[fields]]
+name = "frame_rate"
+label = "Frames a second"
+type = "number"
+default = "25"
+unit = "Hz"
+
+[[fields]]
+name = "video_length"
+label = "Length"
+type = "number"
+default = "600"
+unit = "s"
+
+[[fields]]
+name = "image_width"
+label = "Image width, pixels"
+type = "number"
+default = "1920"
+
+[[fields]]
+name = "image_height"
+label = "Image height, pixels"
+type = "number"
+default = "1080"
+
+[[fields]]
+name = "megabits_a_second"
+label = "Megabits a second"
+type = "number"
+default = "12"

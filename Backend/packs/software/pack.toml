@@ -1,0 +1,45 @@
+# Software Engineering skill pack.
+id = "software"
+name = "Software Engineering"
+version = "0.2.0"
+discipline = "software"
+about = "Load, traffic and downtime."
+guide = "Write code in the chosen language with a test, and keep secrets out of it."
+formulas = '''
+open_requests = requests * response_time   # at the same moment
+gigabytes_a_day = requests * 1 day * kilobytes_each / 1e6
+downtime_a_month = (1 - availability) * 30 day in min
+'''
+
+[[fields]]
+name = "language"
+label = "Language"
+type = "text"
+default = "Rust"
+
+[[fields]]
+name = "requests"
+label = "Requests a second"
+type = "number"
+default = "100"
+unit = "Hz"
+
+[[fields]]
+name = "response_time"
+label = "Time for one answer"
+type = "number"
+default = "200"
+unit = "ms"
+
+[[fields]]
+name = "kilobytes_each"
+label = "Kilobytes in an answer"
+type = "number"
+default = "50"
+
+[[fields]]
+name = "availability"
+label = "Availability"
+type = "number"
+default = "99.9"
+unit = "percent"

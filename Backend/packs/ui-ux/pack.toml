@@ -1,0 +1,49 @@
+# UI/UX Design skill pack.
+id = "ui-ux"
+name = "UI/UX Design"
+version = "0.2.0"
+discipline = "ui-ux"
+about = "Column grid and text sizes."
+guide = "Follow WCAG 2.2 AA: contrast of 4.5 to 1 for text, targets of at least 24 px, everything usable with the keyboard."
+formulas = '''
+column_width = (screen_width - 2 * side_margin - (columns - 1) * gutter) / columns
+heading_3 = text_size * type_scale
+heading_2 = text_size * type_scale^2
+heading_1 = text_size * type_scale^3
+'''
+
+[[fields]]
+name = "screen_width"
+label = "Screen width, px"
+type = "number"
+default = "768"
+
+[[fields]]
+name = "columns"
+label = "Columns"
+type = "number"
+default = "12"
+
+[[fields]]
+name = "gutter"
+label = "Space between columns, px"
+type = "number"
+default = "24"
+
+[[fields]]
+name = "side_margin"
+label = "Side margin, px"
+type = "number"
+default = "24"
+
+[[fields]]
+name = "text_size"
+label = "Text, px"
+type = "number"
+default = "16"
+
+[[fields]]
+name = "type_scale"
+label = "Each heading larger by"
+type = "number"
+default = "1.25"

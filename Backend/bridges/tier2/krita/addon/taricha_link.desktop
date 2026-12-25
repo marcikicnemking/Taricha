@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Service
+ServiceTypes=Krita/PythonPlugin
+X-KDE-Library=taricha_link
+X-Python-2-Compatible=false
+Name=Taricha link
+Comment=Lets Taricha read the open Krita document

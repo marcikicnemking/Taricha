@@ -1,0 +1,48 @@
+# Energy skill pack.
+id = "energy"
+name = "Energy"
+version = "0.2.0"
+discipline = "energy"
+about = "What solar panels give and cover."
+guide = "Sun hours depend on the place and the season: ask where it is."
+formulas = '''
+peak_power = panel_area * panel_efficiency * 1000 W/m^2 in kW
+energy_a_day = peak_power * sun_hours * (1 - system_losses) in kWh
+energy_a_year = energy_a_day * 365 in kWh
+covered = energy_a_day / daily_use in percent
+'''
+
+[[fields]]
+name = "panel_area"
+label = "Panel area"
+type = "number"
+default = "10"
+unit = "m^2"
+
+[[fields]]
+name = "panel_efficiency"
+label = "Panel efficiency"
+type = "number"
+default = "20"
+unit = "percent"
+
+[[fields]]
+name = "sun_hours"
+label = "Full sun each day"
+type = "number"
+default = "4"
+unit = "h"
+
+[[fields]]
+name = "system_losses"
+label = "Losses"
+type = "number"
+default = "20"
+unit = "percent"
+
+[[fields]]
+name = "daily_use"
+label = "Used each day"
+type = "number"
+default = "8"
+unit = "kWh"

@@ -1,0 +1,11 @@
+version: 2
+updates:
+  - package-ecosystem: "cargo"
+    directory: "/Backend"
+    schedule:
+      interval: "weekly"
+  # The actions are named by commit, so nobody can change them under us.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"

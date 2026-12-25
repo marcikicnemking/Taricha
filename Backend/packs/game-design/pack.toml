@@ -1,0 +1,47 @@
+# Game Design skill pack.
+id = "game-design"
+name = "Game Design"
+version = "0.2.0"
+discipline = "game-design"
+about = "Jumps, speed and time for a frame."
+guide = "Give values an engine can use: metres, seconds, and speed a second, not a frame."
+formulas = '''
+game_gravity = 2 * jump_height / jump_time^2 in m/s^2
+jump_speed = game_gravity * jump_time in m/s
+jump_distance = 2 * run_speed * jump_time in m
+frame_time = 1 / frame_rate in ms
+'''
+
+[[fields]]
+name = "genre"
+label = "Genre"
+type = "text"
+default = "platformer"
+
+[[fields]]
+name = "frame_rate"
+label = "Frames a second"
+type = "number"
+default = "60"
+unit = "Hz"
+
+[[fields]]
+name = "jump_height"
+label = "Jump height"
+type = "number"
+default = "2"
+unit = "m"
+
+[[fields]]
+name = "jump_time"
+label = "Time to the top"
+type = "number"
+default = "0.4"
+unit = "s"
+
+[[fields]]
+name = "run_speed"
+label = "Running speed"
+type = "number"
+default = "6"
+unit = "m/s"

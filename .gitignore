@@ -1,0 +1,69 @@
+﻿# --- Environment / secrets (never commit these) ---
+.env
+.env.local
+.env.*.local
+*.env
+.env/**
+config/.env
+config/*.env
+
+# Any file that looks like a secret/key/credential
+*secret*
+*secret.*
+*.secret
+*key*
+*key.*
+*.key
+*credential*
+*credential.*
+*password*
+*password.*
+*token*
+*token.*
+*api-key*
+*apikey*
+
+# ...but source code may have such a word in its name (keyboard.js, tokens.rs).
+!*.rs
+!*.js
+!*.ts
+!*.css
+!*.py
+
+# --- Made by installer.sh, for the installer ---
+LICENSES/THIRD-PARTY-NOTICES.txt
+
+# --- Rust ---
+target/
+Cargo.lock
+**/Cargo.lock
+
+# --- Tauri ---
+src-tauri/target/
+src-tauri/gen/
+src-tauri/src/tauri/
+
+# --- Node / frontend ---
+node_modules/
+dist/
+build/
+out/
+.next/
+
+# --- Python ---
+__pycache__/
+*.pyc
+*.pyo
+
+# --- Logs ---
+*.log
+
+# --- OS ---
+.DS_Store
+Thumbs.db
+
+# --- IDE ---
+.vscode/
+.idea/
+*.swp
+*~

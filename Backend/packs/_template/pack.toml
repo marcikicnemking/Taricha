@@ -1,0 +1,33 @@
+# Your own skill pack: copy this folder to ~/.taricha/packs/<name>
+# and fill it in. A pack is data: settings, formulas and a note for the AI.
+# Nothing in it runs.
+
+# A short name without spaces, not one Taricha has already.
+id = "my-pack"
+# Shown in the Skill pack list.
+name = "My pack"
+version = "0.1.0"
+discipline = "mechanical"
+about = "What it works out, in one line."
+# Told to the AI while the pack is on.
+guide = "Give sizes in millimetres."
+# Lines for the Formulas tab. They can use the settings below by name, and
+# {part_material} becomes the material chosen there.
+formulas = '''
+part_weight = part_volume * {part_material}.density in g
+'''
+
+# A setting. type: "number" (a line in the sheet, in the unit given),
+# "material" (a choice from the material list) or "text" (only for the AI).
+[[fields]]
+name = "part_volume"
+label = "Part volume"
+type = "number"
+default = "10"
+unit = "cm^3"
+
+[[fields]]
+name = "part_material"
+label = "Material"
+type = "material"
+default = "steel"

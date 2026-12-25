@@ -1,0 +1,46 @@
+# Systems Engineering skill pack.
+id = "systems"
+name = "Systems Engineering"
+version = "0.2.0"
+discipline = "systems"
+about = "Parts in a row, a spare, and a step."
+guide = "Start from requirements that can be tested, and name what connects the parts."
+formulas = '''
+both_work = part_a * part_b in percent   # both are needed
+with_spare = 1 - (1 - part_a)^2 in percent   # one of two is enough
+response = target * (1 - exp(-t / time_constant))   # t is the time in seconds
+settled_after = 4 * time_constant in s   # within 2 percent
+'''
+
+[[fields]]
+name = "subsystem"
+label = "Subsystem"
+type = "text"
+default = "control"
+
+[[fields]]
+name = "part_a"
+label = "Part A works"
+type = "number"
+default = "99"
+unit = "percent"
+
+[[fields]]
+name = "part_b"
+label = "Part B works"
+type = "number"
+default = "98"
+unit = "percent"
+
+[[fields]]
+name = "target"
+label = "Target of the step"
+type = "number"
+default = "1"
+
+[[fields]]
+name = "time_constant"
+label = "Time constant"
+type = "number"
+default = "0.5"
+unit = "s"

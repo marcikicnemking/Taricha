@@ -1,0 +1,60 @@
+# Industrial Design skill pack.
+id = "industrial"
+name = "Industrial Design"
+version = "0.2.0"
+discipline = "industrial"
+about = "Weight and cooling of a moulded part."
+guide = "Think of draft, even walls and how the part leaves the mould."
+formulas = '''
+part_weight = part_volume * {part_material}.density in g
+order_weight = part_weight * parts in kg
+heat_spread = {part_material}.conductivity / ({part_material}.density * {part_material}.heat)
+cooling_time = wall_thickness^2 / (pi^2 * heat_spread) * log(4 / pi * (melt_temperature - mould_temperature) / (release_temperature - mould_temperature)) in s
+'''
+
+[[fields]]
+name = "part_material"
+label = "Material"
+type = "material"
+default = "abs"
+
+[[fields]]
+name = "part_volume"
+label = "Part volume"
+type = "number"
+default = "20"
+unit = "cm^3"
+
+[[fields]]
+name = "wall_thickness"
+label = "Wall"
+type = "number"
+default = "2"
+unit = "mm"
+
+[[fields]]
+name = "parts"
+label = "Parts"
+type = "number"
+default = "1000"
+
+[[fields]]
+name = "melt_temperature"
+label = "Melt"
+type = "number"
+default = "230"
+unit = "degC"
+
+[[fields]]
+name = "mould_temperature"
+label = "Mould"
+type = "number"
+default = "60"
+unit = "degC"
+
+[[fields]]
+name = "release_temperature"
+label = "Released at"
+type = "number"
+default = "90"
+unit = "degC"

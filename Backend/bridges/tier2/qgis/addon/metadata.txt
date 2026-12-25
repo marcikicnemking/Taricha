@@ -1,0 +1,12 @@
+[general]
+name=Taricha link
+description=Links this QGIS with Taricha
+about=Connects to Taricha on this computer (127.0.0.1:8765) while it is open. Shows it the project, and runs the scripts and map files of the connections you start there.
+version=0.2.0
+qgisMinimumVersion=3.16
+qgisMaximumVersion=4.99
+supportsQt6=True
+author=Taricha
+email=none
+repository=none
+category=Plugins

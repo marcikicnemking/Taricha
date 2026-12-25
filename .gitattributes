@@ -1,0 +1,2 @@
+# The same line endings everywhere: bash scripts with Windows ones do not run, also in WSL.
+* text=auto eol=lf

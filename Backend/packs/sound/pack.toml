@@ -1,0 +1,59 @@
+# Sound skill pack.
+id = "sound"
+name = "Sound"
+version = "0.2.0"
+discipline = "sound"
+about = "File size, delay, beats and notes."
+guide = "Keep one sample rate from recording to export. Give levels in dBFS or LUFS."
+formulas = '''
+megabytes = sample_rate * sound_length * bit_depth * channels / 8 / 1e6   # not compressed
+highest_tone = sample_rate / 2 in kHz
+buffer_delay = buffer_size / sample_rate in ms
+beat = 60 s / tempo in ms
+middle_c = tuning * 2^(-9/12) in Hz
+'''
+
+[[fields]]
+name = "sample_rate"
+label = "Sample rate"
+type = "number"
+default = "48000"
+unit = "Hz"
+
+[[fields]]
+name = "bit_depth"
+label = "Bits"
+type = "number"
+default = "24"
+
+[[fields]]
+name = "channels"
+label = "Channels"
+type = "number"
+default = "2"
+
+[[fields]]
+name = "sound_length"
+label = "Length"
+type = "number"
+default = "180"
+unit = "s"
+
+[[fields]]
+name = "tempo"
+label = "Beats a minute"
+type = "number"
+default = "120"
+
+[[fields]]
+name = "buffer_size"
+label = "Buffer, samples"
+type = "number"
+default = "256"
+
+[[fields]]
+name = "tuning"
+label = "Note A"
+type = "number"
+default = "440"
+unit = "Hz"

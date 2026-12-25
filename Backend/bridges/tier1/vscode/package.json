@@ -1,0 +1,14 @@
+{
+  "name": "taricha-link",
+  "displayName": "Taricha link",
+  "description": "Lets Taricha read which folder, file and selection are open in this VS Code. Local only (127.0.0.1:8765).",
+  "version": "0.4.2",
+  "license": "MIT",
+  "publisher": "taricha",
+  "engines": { "vscode": "^1.80.0" },
+  "categories": ["Other"],
+  "activationEvents": ["onStartupFinished"],
+  "main": "./extension.js",
+  "extensionKind": ["ui"],
+  "scripts": { "build": "node build.mjs" }
+}

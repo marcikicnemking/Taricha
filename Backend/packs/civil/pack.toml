@@ -1,0 +1,40 @@
+# Civil Engineering skill pack.
+id = "civil"
+name = "Civil Engineering"
+version = "0.2.0"
+discipline = "civil"
+about = "A square footing under a column."
+guide = "A first size only. Say that soil values come from a ground survey and that a licensed engineer checks the design."
+formulas = '''
+footing_area = column_load / (soil_capacity - footing_depth * {footing_material}.density * g0) in m^2   # carries its own weight too
+footing_side = sqrt(footing_area) in m
+footing_volume = footing_area * footing_depth in m^3
+footing_mass = footing_volume * {footing_material}.density in tonne
+'''
+
+[[fields]]
+name = "footing_material"
+label = "Material"
+type = "material"
+default = "concrete"
+
+[[fields]]
+name = "column_load"
+label = "Load on the column"
+type = "number"
+default = "500"
+unit = "kN"
+
+[[fields]]
+name = "soil_capacity"
+label = "Safe soil pressure (allowable)"
+type = "number"
+default = "150"
+unit = "kPa"
+
+[[fields]]
+name = "footing_depth"
+label = "Footing thickness"
+type = "number"
+default = "0.5"
+unit = "m"

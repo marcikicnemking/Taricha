@@ -1,0 +1,44 @@
+# Puts an installer that installers.yml made into a release, under the name the
+# buttons and install scripts look for. By hand only; it never replaces a file.
+name: Add to release
+
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: "Number of the Installers run (the end of its address)"
+        required: true
+      system:
+        description: "Which installer"
+        type: choice
+        options: [mac, linux, windows]
+        required: true
+      tag:
+        description: "Release, such as v0.1.0"
+        required: true
+
+permissions: {}
+
+jobs:
+  add:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # to add the file
+      actions: read # to read what the run made
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: ${{ inputs.run }}
+      SYSTEM: ${{ inputs.system }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Add the installer
+        run: |
+          gh run download "$RUN" --name "Taricha-$SYSTEM" --dir made
+          mkdir named
+          find made -name '*.exe' -exec mv {} named/Taricha-Setup.exe \;
+          for kind in deb rpm; do find made -name "*.$kind" -exec mv {} "named/Taricha-linux.$kind" \; ; done
+          find made -name '*.dmg' -exec mv {} named/Taricha-mac.dmg \;
+          sha256sum named/*
+          gh release upload "$TAG" named/*

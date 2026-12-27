@@ -16,7 +16,7 @@ Windows 10 and 11 · macOS 12 or newer · [all versions](https://github.com/marc
 
 Windows may warn you, because the app isn't signed yet: click **More info**, then **Run anyway**.
 
-[What it does](#what-it-does) · [Install](#install) · [First steps](#first-steps) · [Help](#help) · [License](#license)
+[What it does](#what-it-does) · [Apps](#apps-it-connects) · [Install](#install) · [First steps](#first-steps) · [Help](#help) · [License](#license)
 
 <img src="docs/images/taricha.jpg" width="900" alt="Taricha: the list of bridges on the left, the workspace with a terminal in the middle, the AI assistant on the right">
 
@@ -25,7 +25,7 @@ Windows may warn you, because the app isn't signed yet: click **More info**, the
 ## What it does
 | | |
 |---|---|
-| **Bridges** | Links 74 apps, such as Blender, FreeCAD, KiCad, QGIS, Krita and VS Code |
+| **Bridges** | Links 74 apps and tools, such as Blender, FreeCAD and KiCad: [the whole list](#apps-it-connects) |
 | **Apps inside** | Puts the real windows side by side in one workspace (Windows) |
 | **Connections** | What you save or change in one app shows up in the other |
 | **Formulas** | One sheet with units and 116 materials that every app can use |
@@ -35,6 +35,24 @@ Windows may warn you, because the app isn't signed yet: click **More info**, the
 
 It is named after a newt that lives both in water and on land. Taricha does the same for your work:
 it moves between your apps as if they were one place.
+
+## Apps it connects
+| | |
+|---|---|
+| **3D, CAD and architecture** | **Blender**, **FreeCAD**, OpenSCAD, SolveSpace, LibreCAD, QCAD, PrusaSlicer, UltiMaker Cura, SolidWorks\*, Fusion 360\*, AutoCAD\*, Revit\*, Maya\* |
+| **Electronics** | **KiCad**, LibrePCB, Horizon EDA, ngspice, Qucs-S, Altium\* |
+| **Maps** | **QGIS** |
+| **Simulation and calculation** | OpenFOAM, SU2, CalculiX, code_aster, OpenSees, OpenModelica, ROS 2, GNU Octave, Scilab, MATLAB\* |
+| **Chemistry and energy** | LAMMPS, Avogadro, Cantera, DWSIM, OpenMC, PyPSA, NREL SAM |
+| **Drawing, design and print** | **Krita**, GIMP, Inkscape, Scribus, Penpot, Figma, Illustrator\* |
+| **Video and sound** | Kdenlive, Shotcut, Natron, DaVinci Resolve\*, Ardour, Audacity, LMMS, MuseScore |
+| **Games** | Godot, O3DE, Bevy |
+| **Fashion** | Seamly2D, Valentina, CLO 3D\* |
+| **Coding** | **VS Code**, Python, Jupyter, NumPy, SciPy, pandas, Matplotlib, SymPy, scikit-learn, PyTorch, OpenCV, NetworkX, CadQuery, IfcOpenShell, pytest |
+
+- **In bold:** a live link, through an add-on that Taricha puts into the app.
+- **The others:** through their files, or by running the program or Python library on your computer.
+- **With a \*:** paid apps, through files only.
 
 ## Install
 ```bash

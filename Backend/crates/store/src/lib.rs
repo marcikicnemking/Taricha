@@ -33,16 +33,16 @@ impl Vault {
         let key = first.get_password().with_context(|| format!("no key stored for provider {provider}"))?;
         // Only when it is in its new place does the old one go.
         if self.set_key(provider, &key).is_ok() {
-            let _ = first.delete_password();
+            let _ = first.delete_credential();
         }
         Ok(key)
     }
 
     /// Remove a stored key (logout / revoke).
     pub fn delete_key(&self, provider: &str) -> Result<()> {
-        let first = Entry::new(FIRST_SERVICE, provider)?.delete_password();
+        let first = Entry::new(FIRST_SERVICE, provider)?.delete_credential();
         Entry::new(SERVICE, provider)?
-            .delete_password()
+            .delete_credential()
             .or(first)
             .with_context(|| format!("failed to delete key for provider {provider}"))?;
         Ok(())

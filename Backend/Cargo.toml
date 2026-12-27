@@ -19,7 +19,8 @@ tokio = { version = "1", features = ["full"] }
 reqwest = { version = "0.13", default-features = false, features = ["json", "stream", "native-tls", "charset", "system-proxy"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-keyring = "2"
+# On Linux through the system's own D-Bus library, not through zbus (RUSTSEC-2026-0724).
+keyring = { version = "3", features = ["windows-native", "apple-native", "sync-secret-service", "crypto-rust"] }
 tauri = { version = "2" }
 tracing = "0.1"
 uuid = "1"

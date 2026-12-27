@@ -8,6 +8,10 @@ A 100% free, local-first desktop studio for engineering, design, creative media,
 ## Branch rule
 The project lives on branch `main`. For something bigger, make a branch from it and merge it when the checks pass.
 
+After each push, look at the three checks on GitHub (`security-and-build`, `page-tests`, `python-lint`). It is done
+only when all three are green; fix what failed. A commit's title says what was wrong, such as
+`fix: remove zbus library with a security hole on Linux`.
+
 ## Language rules
 1. Rust for everything inside the app (core, security, data, speed-sensitive).
 2. TypeScript only for web UI or tool-required plugins (panel, VS Code, Figma bridges).

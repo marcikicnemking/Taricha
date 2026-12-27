@@ -22,7 +22,7 @@
       if (model(c))
         return {
           kind: 'model',
-          text: `The parts from ${c.from} show in ${to} and follow every change, in the right size.`,
+          text: `${to} shows a copy of the parts, in the right size. Change their shape in ${c.from}: the copy follows, and a shape you change on the copy is replaced.`,
           needs_unit: false
         };
       throw 'Choose the file you work on';

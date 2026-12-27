@@ -1103,6 +1103,7 @@ option { background: var(--bg-raised); color: var(--text); }
 .conn-thing .hint { flex: 1 1 160px; min-width: 0; }
 .conn-links { display: flex; gap: 14px; }
 .conn-check { display: flex; align-items: center; gap: 8px; font-size: var(--text-sm); min-height: 24px; }
+.conn-check[hidden] { display: none; }
 .conn-check input { accent-color: var(--accent); margin: 0; }
 .conn-links:not(:has(> :not([hidden]))) { display: none; }
 .dialog .conn-plan { overflow-wrap: anywhere; color: var(--text); font-size: var(--text-sm); }

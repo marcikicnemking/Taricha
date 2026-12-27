@@ -486,6 +486,8 @@ class FreeCadHost(taricha_code.Host if taricha_code else object):
                 here = {p: n for n, (other, p, _) in own.items() if other == o}
                 text = re.sub(r"<<[^>]*>>\.[\w.]+|(?<![\w.])[A-Za-z_][\w.]*", lambda m: where.get(m[0]) or here.get(m[0].lstrip(".")) or m[0], text)
                 text = text.replace("\u00b0", " deg").replace("\u00b5", "u")
+            elif got[1] in ("m^1", "rad"):  # as FreeCAD shows it
+                text = "%.12g mm" % (got[0] * 1000) if got[1] == "m^1" else "%.12g deg" % math.degrees(got[0])
             rows.append({"name": name, "text": text, "value": got[0], "unit": got[1]})
         return {"rows": rows}
 

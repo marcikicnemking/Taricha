@@ -955,6 +955,81 @@ async fn real_openscad_shows_in_blender() {
     c.stop_all();
 }
 
+/// With a real FreeCAD and a real Blender whose add-ons link to TARICHA_TEST_PORT:
+/// a dimension of a FreeCAD part is changed in Blender, FreeCAD builds the part
+/// again, and Blender gets the new shape. TARICHA_TEST_DIR is a folder for the scripts.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore]
+async fn a_dimension_changed_in_real_blender_rebuilds_the_part_in_real_freecad() {
+    let hub = bridge_hub::BridgeHub::new(&format!("127.0.0.1:{}", std::env::var("TARICHA_TEST_PORT").unwrap()));
+    let handle = hub.handle();
+    handle.set_key("0123456789abcdef0123456789abcdef".into());
+    tokio::spawn(hub.run());
+    let begin = Instant::now();
+    for app in ["freecad", "blender"] {
+        while handle.live(app).is_none() {
+            assert!(begin.elapsed() < Duration::from_secs(150), "{app} never linked");
+            tokio::time::sleep(Duration::from_millis(200)).await;
+        }
+    }
+    let d = PathBuf::from(std::env::var("TARICHA_TEST_DIR").unwrap());
+    let c = Connections::new(handle.clone(), None);
+    let state = |id: &str| c.views().into_iter().find(|v| v.connection.id == id).unwrap().now;
+    let live = |id: String| { let state = &state; async move {
+        for _ in 0..600 {
+            if state(&id).state == "live" { return; }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        panic!("not live: {:?}", state(&id));
+    } };
+    // A plate with a hole, 60 x 40 x 25 mm, whose width is a named number.
+    let part = d.join("part.py");
+    std::fs::write(&part, "import FreeCAD\nd = FreeCAD.ActiveDocument or FreeCAD.newDocument('Test')\nv = d.addObject('App::VarSet', 'Sizes')\nv.addProperty('App::PropertyLength', 'plate_width')\nv.plate_width = 60\nb = d.addObject('Part::Box', 'Block')\nb.Width, b.Height = 40, 25\nb.setExpression('Length', 'Sizes.plate_width')\nh = d.addObject('Part::Cylinder', 'Drill')\nh.Radius, h.Height = 5, 25\nh.setExpression('Placement.Base.x', 'Sizes.plate_width / 2')\nh.Placement.Base.y = 20\np = d.addObject('Part::Cut', 'Plate')\np.Base, p.Tool = b, h\nb.Visibility = h.Visibility = False\nd.recompute()\n").unwrap();
+    let id = c.save(vec![conn("vscode", "freecad", part.to_str().unwrap())]).unwrap().remove(0).id;
+    c.start(&id).unwrap();
+    live(id).await;
+    let mut parts = conn("freecad", "blender", "");
+    parts.all = true;
+    let id = c.save(vec![parts]).unwrap().remove(0).id;
+    c.start(&id).unwrap();
+    live(id).await;
+    let width = || async {
+        let seen = handle.call("blender", "model_see", json!({}), Duration::from_secs(20)).await.unwrap();
+        let of = |name: &str| seen["parts"].as_array().unwrap().iter().find(|p| p["name"] == name).unwrap_or_else(|| panic!("no {name}: {seen}"))["size"][0].as_f64().unwrap();
+        of("Plate")
+    };
+    assert!((width().await - 0.06).abs() < 1e-5);
+
+    let own = crate::formulas::own_of(&handle, "freecad").await.unwrap();
+    println!("made in FreeCAD:\n{}", own.text);
+    assert!(own.text.contains("plate_width = 60 mm"), "{}", own.text);
+    crate::formulas::send(&handle, "blender", &own.text, 0.0).await.unwrap();
+    let change = d.join("change.py");
+    std::fs::write(&change, "x = 1\n").unwrap();
+    let id = c.save(vec![conn("vscode", "blender", change.to_str().unwrap())]).unwrap().remove(0).id;
+    c.start(&id).unwrap();
+    live(id).await;
+    let mut sheet = own.text;
+    for (metres, line) in [(0.07, "plate_width = 70 mm"), (0.12, "plate_width = 120 mm"), (0.045, "plate_width = 45 mm")] {
+        std::fs::write(&change, format!("import bpy\no = bpy.data.objects['Formulas']\no['plate_width'] = {metres}\no.update_tag()\n")).unwrap();
+        let begin = Instant::now();
+        sheet = loop {
+            assert!(begin.elapsed() < Duration::from_secs(20), "Blender's number never came");
+            if let Some(new) = crate::formulas::read(&handle, "blender", &sheet, 0.0).await.unwrap().text { break new; }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        };
+        assert!(sheet.contains(line), "{sheet}");
+        let read = Instant::now();
+        crate::formulas::give_back(&handle, "freecad", &sheet, &["plate_width".into()]).await.unwrap();
+        while (width().await - metres).abs() > 1e-5 {
+            assert!(read.elapsed() < Duration::from_secs(20), "Blender still shows {}", width().await);
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        println!("{line}: the new shape is in Blender after {:?}", read.elapsed());
+    }
+    c.stop_all();
+}
+
 /// Start and Stop in quick succession, 50 times. Each Start puts one row in
 /// `running` and each Stop has to take it out again, so neither the map nor
 /// the count of programs may grow with the clicks. A file that is gone in the

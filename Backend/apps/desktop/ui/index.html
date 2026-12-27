@@ -550,6 +550,14 @@
           <p>No script yet? Choose Blender as the app that runs it and click Make an example: a robot arm. You get a small arm that moves, and you can change the code to see what happens.</p>
           <h4>The picture with the lines</h4>
           <p>The Connections tab draws your apps as points and your connections as lines. To link two apps, drag from the + on one to the other. Click a line to open its panel. There you start or stop it and choose which files, parts and formulas go along. Under More options you send things one way or both ways, set the whole shape at once, send formulas you made in an app, or cut the line. You can drag the apps around to tidy the picture, or let Tidy up the shape do it.</p>
+          <h4>Change a FreeCAD part from Blender</h4>
+          <p>Parts that go from one app to the other arrive as a copy, so a shape you change on the copy is replaced the next time the part changes. Change its numbers instead:</p>
+          <ol>
+          <li>In FreeCAD, put the size in a variable set or in a spreadsheet cell with an alias, and use it in your part.</li>
+          <li>Click the line from FreeCAD to Blender and open More options. Tick Send the formulas made in FreeCAD to Blender, then Change them in Blender too.</li>
+          <li>In Blender, click the object called Formulas and change the number in its custom properties. It is in metres. FreeCAD builds the part again, and Blender gets the new shape.</li>
+          </ol>
+          <p>Only the numbers go back: your other parts in Blender stay out of FreeCAD. A size that FreeCAD works out with a formula can't be changed this way, only the number it comes from.</p>
           <h4>Make things move</h4>
           <p>If your Python script has a function called <code>update(t)</code>, the app keeps calling it while the connection runs, and <code>t</code> is the time in seconds. Write <code>control("Speed", 1, 0, 10)</code> in the script and you get a slider in Taricha that starts at 1 and goes from 0 to 10. When you like the movement, Save motion saves it as an animation and a table.</p>
           <p>Connections don't start by themselves. After you open Taricha again, click Start on the ones you need.</p>

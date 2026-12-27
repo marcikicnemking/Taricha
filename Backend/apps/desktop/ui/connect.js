@@ -352,6 +352,8 @@
   // line. Where it goes is kept as from>to.
   const wayKey = (d) => `${d.from}>${d.to}`;
   const ownOn = (d) => Array.isArray(prefs.lineOwn) && prefs.lineOwn.includes(wayKey(d));
+  // One way, but the numbers may be changed at the other end too. The parts still go one way.
+  const backOn = (d) => d.p.way === 'both' || (Array.isArray(prefs.lineOwnBack) && prefs.lineOwnBack.includes(wayKey(d)));
   const ownFrom = (d) => (S.formulas.live(d.from) ? [{ key: d.from, id: d.from }]
     : [...new Set(linksIn(d).map((v) => v.file).filter((x) => x && S.formulas.takes(x)))].map((path) => ({ key: `file:${path}`, path })));
   const ownDirs = (ps) => ps.flatMap((p) => p.dirs.filter((d) => ownFrom(d).length).map((d) => ({ ...d, p })));
@@ -364,7 +366,10 @@
   // app -> whether what is changed there comes back, by the lines given.
   function wanted(ps) {
     const want = new Map();
-    for (const p of ps) for (const id of followers([p])) want.set(id, want.get(id) || p.way === 'both' || id === p.dirs[0].from);
+    for (const p of ps) {
+      const letIn = ownDirs([p]).filter((d) => ownOn(d) && backOn(d)).map((d) => d.to);
+      for (const id of followers([p])) want.set(id, want.get(id) || p.way === 'both' || id === p.dirs[0].from || letIn.includes(id));
+    }
     return want;
   }
 
@@ -375,7 +380,7 @@
     const up = linesOf(views).filter((p) => p.links.some(isUp));
     const want = wanted(up.filter(takesFormulas)), from = new Map(), toFiles = new Set(), later = new Set();
     for (const d of ownDirs(up).filter(ownOn)) {
-      const back = d.p.way === 'both';
+      const back = backOn(d);
       for (const s of ownFrom(d)) from.set(s.key, { ...s, back: !s.path && (back || Boolean(from.get(s.key)?.back)) });
       if (!S.formulas.live(d.to)) { toFiles.add(d.to); continue; }
       if (!want.has(d.to)) later.add(d.to);   // sent when the first ones are in the sheet
@@ -417,6 +422,12 @@
   function useOwn(d, on) {
     savePrefs({ lineOwn: [...(Array.isArray(prefs.lineOwn) ? prefs.lineOwn : []).filter((k) => k !== wayKey(d)), ...(on ? [wayKey(d)] : [])] });
     if (on && !sending.has(d.to)) sent.delete(d.to);
+    follow();
+    show();
+  }
+
+  function useBack(d, on) {
+    savePrefs({ lineOwnBack: [...(Array.isArray(prefs.lineOwnBack) ? prefs.lineOwnBack : []).filter((k) => k !== wayKey(d)), ...(on ? [wayKey(d)] : [])] });
     follow();
     show();
   }
@@ -603,9 +614,12 @@
         const row = {
           check: el('input', { type: 'checkbox', onchange: () => useOwn(row.d, row.check.checked) }),
           text: el('span', {}),
+          back: el('input', { type: 'checkbox', onchange: () => useBack(row.d, row.back.checked) }),
+          backText: el('span', {}),
           says: el('p', { class: 'hint', role: 'status' }),
         };
-        row.node = el('div', {}, el('label', { class: 'conn-check' }, row.check, row.text), row.says);
+        row.backRow = el('label', { class: 'conn-check' }, row.back, row.backText);
+        row.node = el('div', {}, el('label', { class: 'conn-check' }, row.check, row.text), row.backRow, row.says);
         ownRows.set(key, row);
       }
       const row = ownRows.get(key);
@@ -613,6 +627,9 @@
       row.check.checked = ownOn(d);
       const files = ownFrom(d).filter((s) => s.path).map((s) => baseOf(s.path));
       put(row.text, files.length ? `Send the formulas from the file${files.length > 1 ? 's' : ''} ${inWords(files)} to ${nameOf(d.to)}` : `Send the formulas made in ${nameOf(d.from)} to ${nameOf(d.to)}`);
+      row.back.checked = backOn(d);
+      row.backRow.hidden = !ownOn(d) || d.p.way === 'both' || files.length > 0 || !S.formulas.live(d.to);
+      put(row.backText, `Change them in ${nameOf(d.to)} too`);
       put(row.says, ownSays(d));
       return row.node;
     }

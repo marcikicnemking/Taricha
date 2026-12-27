@@ -339,7 +339,7 @@ fn describe(c: &Connection, s: &Step) -> Plan {
     let no_unit = |ext: &str| NO_UNIT.contains(&ext) && model_unit(&c.to).is_some();
     let (kind, text, needs_unit) = match s {
         Step::Code => ("code", format!("Each time you save {file}, it runs in {to}. A function update(t) in it keeps running there."), false),
-        Step::Model => ("model", format!("The parts from {} show in {to} and follow every change, in the right size.", name(&c.from)), false),
+        Step::Model => ("model", format!("{to} shows a copy of the parts, in the right size. Change their shape in {}: the copy follows, and a shape you change on the copy is replaced.", name(&c.from)), false),
         Step::Read => ("file", format!("Each time {file} is saved, {to} shows the new version."), no_unit(&ending(Path::new(&c.file)))),
         Step::Run(id) => {
             let tool = files::run_tool(*id);

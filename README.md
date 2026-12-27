@@ -4,7 +4,9 @@
 
 # Taricha
 
-**A free desktop studio that brings your engineering, design and media apps together.**
+**Save in one app, and the other one updates.**
+
+Taricha is a free desktop studio that brings your engineering, design and media apps together.
 
 It runs on your own computer: no account, no server, nothing to pay.
 
@@ -16,7 +18,7 @@ Windows 10 and 11 · macOS 12 or newer · [all versions](https://github.com/marc
 
 Windows may warn you, because the app isn't signed yet: click **More info**, then **Run anyway**.
 
-[What it does](#what-it-does) · [Apps](#apps-it-connects) · [Install](#install) · [First steps](#first-steps) · [Help](#help) · [License](#license)
+[What it does](#what-it-does) · [How it works](#how-it-works) · [Apps](#apps-it-connects) · [Install](#install) · [First steps](#first-steps) · [Help](#help) · [License](#license)
 
 <img src="docs/images/taricha.jpg" width="900" alt="Taricha: the list of bridges on the left, the workspace with a terminal in the middle, the AI assistant on the right">
 
@@ -35,6 +37,25 @@ Windows may warn you, because the app isn't signed yet: click **More info**, the
 
 It is named after a newt that lives both in water and on land. Taricha does the same for your work:
 it moves between your apps as if they were one place.
+
+## How it works
+Say you draw a box in OpenSCAD and need it in Blender. Without Taricha you export it, delete the old box in Blender and
+import the new one, after every change. With Taricha you connect the two once and click **Start**. From then on you
+only save: Taricha runs OpenSCAD, and Blender shows the new box. For a small model that takes about a second.
+
+What goes from one app to the other depends on the two apps:
+
+| You have | What happens |
+|---|---|
+| **A script** | A Python file runs inside Blender, FreeCAD, KiCad, QGIS or Krita each time you save it. With a typo in it, the last version that worked stays |
+| **A file** | The other app reads it again after each save: STL, STEP, SVG, GeoJSON and more. If it has to be converted first, Taricha runs the program for that |
+| **Parts in Blender or FreeCAD** | They show up in the other one while you work, as a copy made of triangles (a mesh) |
+| **Numbers** | Write `width = 60 mm` in the formula sheet once and send it to your apps. In Blender, FreeCAD and QGIS you can change it there too, and it comes back |
+
+**Good to know:**
+- A part belongs to the app you made it in. Change it there: the copy in the other app is replaced at the next change.
+- A connection runs only after you click **Start**, each time you open Taricha.
+- Connections work on your own computer, without the internet.
 
 ## Apps it connects
 | | |
@@ -81,7 +102,8 @@ start for the same reason. Allow it in **System Settings**, **Privacy & Security
 1. Open **Bridges** on the left. Taricha lists the apps it found on your computer.
 2. Click **Connect** on an app, then **Open**.
 3. Choose **Inside** to have its window in the workspace.
-4. For the AI assistant, click **Edit** on the right and pick a model on your computer, or paste your own key.
+4. To link two apps, choose **New connection** in the Connections menu, then click **Start**.
+5. For the AI assistant, click **Edit** on the right and pick a model on your computer, or paste your own key.
 
 Press F1 in the app for the guide.
 

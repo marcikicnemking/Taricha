@@ -911,6 +911,50 @@ async fn real_blender_runs_code_and_sends_parts() {
     c.stop_all();
 }
 
+/// With OpenSCAD on this computer and a real Blender whose add-on links to
+/// TARICHA_TEST_PORT: each save of a .scad file shows in Blender, at its size.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore]
+async fn real_openscad_shows_in_blender() {
+    let hub = bridge_hub::BridgeHub::new(&format!("127.0.0.1:{}", std::env::var("TARICHA_TEST_PORT").unwrap()));
+    let handle = hub.handle();
+    handle.set_key("0123456789abcdef0123456789abcdef".into());
+    tokio::spawn(hub.run());
+    let d = PathBuf::from(std::env::var("TARICHA_TEST_DIR").unwrap());
+    let file = d.join("box_with_lid.scad");
+    let text = include_str!("../../../../templates/box_with_lid.scad");
+    std::fs::write(&file, text).unwrap();
+    println!("OpenSCAD: {:?}", files::locate("openscad", &["openscad"]));
+    let c = Connections::new(handle.clone(), None);
+    let id = c.save(vec![conn("openscad", "blender", file.to_str().unwrap())]).unwrap().remove(0).id;
+    c.start(&id).unwrap();
+    until(&c, "waited for Blender", |n| n.state == "waiting").await;
+    let begin = Instant::now();
+    while handle.live("blender").is_none() {
+        assert!(begin.elapsed() < Duration::from_secs(90), "Blender never linked");
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    until(&c, "showed the box", |n| n.state == "live" && n.count > 0).await;
+    let see = || async { handle.call("blender", "model_see", json!({}), Duration::from_secs(20)).await.unwrap().to_string() };
+    println!("first: {}", see().await);
+    for width in [80, 120, 45, 200, 60] {
+        tokio::time::sleep(Duration::from_millis(1500)).await;
+        let before = c.views()[0].now.count;
+        std::fs::write(&file, text.replace("width = 60;", &format!("width = {width};"))).unwrap();
+        let saved = Instant::now();
+        until(&c, "showed the new size", |n| n.state == "live" && n.count > before).await;
+        println!("width {width}: {:?} {}", saved.elapsed(), see().await);
+    }
+    // A typo: what was there stays, and the message says what is wrong.
+    std::fs::write(&file, text.replace("width = 60;", "width = ;")).unwrap();
+    let now = until(&c, "said that there is a typo", |n| n.state == "error").await;
+    println!("typo: {} | {}\nstill there: {}", now.message, now.output, see().await);
+    std::fs::write(&file, text.replace("width = 60;", "width = 90;")).unwrap();
+    until(&c, "went on after the typo", |n| n.state == "live").await;
+    println!("after the typo: {}", see().await);
+    c.stop_all();
+}
+
 /// Start and Stop in quick succession, 50 times. Each Start puts one row in
 /// `running` and each Stop has to take it out again, so neither the map nor
 /// the count of programs may grow with the clicks. A file that is gone in the

@@ -3,7 +3,7 @@
 # Security holes always stop the check. That nobody looks after a library any more only does for the ones Taricha
 # names itself: Tauri brings some old ones for Linux that nobody here can replace.
 unmaintained = "workspace"
-# zbus is only in the list of libraries: keyring could use it but doesn't here, and the plugin that needs it on
-# Linux is used on Windows alone. No program contains it: a step in ci.yml checks that. The same line is in
+# zbus and its zvariant are only in the list of libraries: keyring could use them but doesn't here, and the plugin
+# that needs them on Linux is used on Windows alone. No program contains them: a step in ci.yml checks that. The same line is in
 # .cargo/audit.toml.
-ignore = ["RUSTSEC-2026-0724"]
+ignore = ["RUSTSEC-2026-0724", "RUSTSEC-2026-0740", "RUSTSEC-2026-0741"]

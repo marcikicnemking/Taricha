@@ -55,12 +55,12 @@ jobs:
       - name: Dependency vulnerability scan (cargo-audit)
         run: cargo audit
 
-      # The scans leave out RUSTSEC-2026-0724 (deny.toml says why). That is only right while this holds.
-      - name: No zbus in the program
+      # The scans leave out three notices about these two (deny.toml says why). That is only right while this holds.
+      - name: No zbus or zvariant in the program
         run: |
           cargo tree --target x86_64-unknown-linux-gnu --edges normal,build --prefix none > tree.txt
           grep -q '^keyring ' tree.txt
-          ! grep '^zbus ' tree.txt
+          ! grep -E '^(zbus|zvariant) ' tree.txt
 
       - name: Dependency license/deny scan (cargo-deny)
         run: cargo deny check advisories bans sources
@@ -97,8 +97,9 @@ jobs:
         with:
           python-version: "3.x"
 
-      - name: Install ruff
-        run: pip install ruff
+      # FreeCAD brings numpy along, and its add-on counts with it.
+      - name: Install ruff and numpy
+        run: pip install ruff numpy
 
       - name: Lint Python adapters
         run: ruff check Backend/bridges

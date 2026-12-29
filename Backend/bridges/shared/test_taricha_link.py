@@ -398,6 +398,7 @@ class Models(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "no memory"):
             find(lambda x, y, z: (x * 2, y, z))
 
+    @unittest.skipUnless(find_spec("numpy"), "comes with FreeCAD")
     def test_a_broken_shape_changes_no_size(self):
         """What comes from the other app may be anything: no such answer becomes a size, and nothing in the document changes."""
         made, trials = block_in_freecad(self, width=60.0, tall=20.0, foot=5.0, rise=5.0)

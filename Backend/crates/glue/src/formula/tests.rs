@@ -152,3 +152,26 @@ fn python_agrees() {
         assert!(agrees(r.si, got[&r.name]), "{} is {}, Python says {}\n{code}", r.name, r.si, got[&r.name]);
     }
 }
+
+/// A project from someone else, or a script in an app, sends what it wants.
+#[test]
+fn an_app_sends_numbers_and_nothing_else() {
+    let sheet = "width = 60 mm\nhalf = width / 2\n";
+    let with = |name: &str, v: f64| with_inputs(sheet, &HashMap::from([(name.to_string(), v)]));
+    for v in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        assert_eq!(with("width", v), None);
+    }
+    // Not a name of the sheet, or one that it works out.
+    for name in ["", "other", "half", "width = 1\nx", "__import__('os')"] {
+        assert_eq!(with(name, 1.0), None, "{name}");
+    }
+    assert_eq!(with("width", 0.07).as_deref(), Some("width = 70 mm\nhalf = width / 2\n"));
+    let row = |name: &str, text: Option<&str>, value: f64, unit: &str| Own { name: name.into(), text: text.map(Into::into), value, unit: unit.into() };
+    let bad = [
+        row("a\nb", None, 1.0, ""), row("x = 1", None, 1.0, ""), row("n", None, f64::NAN, ""), row("u", None, 1.0, "m\nevil = 1"),
+        row("two", Some("1 mm\nevil = 2"), 0.001, "m^1"), row("code", Some("__import__('os').system('calc')"), 5.0, ""), row("lie", Some("60 mm"), 99.0, "m^1"),
+    ];
+    let (text, _) = from_app(&bad, 0.0);
+    assert!(!text.contains("evil") && !text.contains("import") && !text.contains("60 mm"), "{text}");
+    assert!(work(&text, 0.0).iter().all(|r| r.error.is_none() && r.si.is_finite()), "{text}");
+}

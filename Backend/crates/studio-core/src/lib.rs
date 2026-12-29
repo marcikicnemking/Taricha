@@ -910,7 +910,9 @@ impl Core {
 
     pub async fn formulas_give(&self, tool: String, text: String, names: Vec<String>) -> Result<()> {
         self.is_connected(&tool).await?;
-        formulas::give_back(&self.hub, &tool, &text, &names).await
+        formulas::give_back(&self.hub, &tool, &text, &names).await?;
+        self.connections.look_now();
+        Ok(())
     }
 
     pub async fn part_measure(&self, tool: String) -> Result<serde_json::Value> {

@@ -160,6 +160,8 @@ fn main() {
             conn_stop,
             conn_stop_all,
             conn_control,
+            conn_size_find,
+            conn_size_set,
             conn_show,
             conn_open_file,
             conn_example,
@@ -988,6 +990,18 @@ async fn conn_stop_all(core: State<'_, Core>) -> Result<(), String> {
 #[tauri::command(rename_all = "snake_case")]
 async fn conn_control(id: String, name: String, value: serde_json::Value, core: State<'_, Core>) -> Result<(), String> {
     core.connections.control(&id, &name, value).await.map_err(text)
+}
+
+/// Which number in FreeCAD gives the shape the user made of a copy in Blender. Changes nothing.
+#[tauri::command(rename_all = "snake_case")]
+async fn conn_size_find(id: String, core: State<'_, Core>) -> Result<connect::Sizes, String> {
+    core.connections.size_find(&id).await.map_err(text)
+}
+
+/// Change that number, after the user's yes.
+#[tauri::command(rename_all = "snake_case")]
+async fn conn_size_set(id: String, part: String, size: connect::Size, core: State<'_, Core>) -> Result<(), String> {
+    core.connections.size_set(&id, &part, &size).await.map_err(text)
 }
 
 /// Show the connection's file in VS Code.

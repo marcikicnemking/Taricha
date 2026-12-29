@@ -268,8 +268,8 @@ class Code:
 
     def commands(self):
         out = {"code_run": self.run, "code_state": self.state, "code_set": self.set, "code_stop": self.stop, "model_motion": self.motion}
-        for name in ("model_out", "model_in", "file_in", "model_formulas_in", "model_formulas_out", "model_formulas_own", "model_formulas_set", "model_example", "model_measure", "model_material",
-                     "model_see", "model_act"):
+        for name in ("model_out", "model_step", "model_in", "file_in", "model_formulas_in", "model_formulas_out", "model_formulas_own", "model_formulas_set", "model_example", "model_measure", "model_material",
+                     "model_see", "model_act", "model_size_out", "model_size_find", "model_size_set", "model_size_done"):
             if hasattr(self.host, name):
                 out[name] = getattr(self.host, name)
         return out

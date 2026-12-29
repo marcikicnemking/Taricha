@@ -551,13 +551,24 @@
           <h4>The picture with the lines</h4>
           <p>The Connections tab draws your apps as points and your connections as lines. To link two apps, drag from the + on one to the other. Click a line to open its panel. There you start or stop it and choose which files, parts and formulas go along. Under More options you send things one way or both ways, set the whole shape at once, send formulas you made in an app, or cut the line. You can drag the apps around to tidy the picture, or let Tidy up the shape do it.</p>
           <h4>Change a FreeCAD part from Blender</h4>
-          <p>Parts that go from one app to the other arrive as a copy, so a shape you change on the copy is replaced the next time the part changes. Change its numbers instead:</p>
+          <p>Parts that go from one app to the other arrive as a copy, so a shape you change on the copy is replaced the next time the part changes. There are two ways to change the part itself. Both need sizes with a name: in FreeCAD, put the size in a variable set or in a spreadsheet cell with an alias, and use it in your part.</p>
+          <p>Change the shape and let Taricha find the size:</p>
           <ol>
-          <li>In FreeCAD, put the size in a variable set or in a spreadsheet cell with an alias, and use it in your part.</li>
+          <li>In Blender, move points of the copy in Edit Mode, or scale it. Change one size at a time, and don't add or delete points.</li>
+          <li>Click the line from FreeCAD to Blender, then Find the size I changed.</li>
+          <li>Taricha asks something like "This looks like plate_width = 70 mm. Change it in FreeCAD?" Click Yes, and FreeCAD builds the part again. Blender gets the exact shape. If two sizes give the same shape, you choose one.</li>
+          </ol>
+          <p>FreeCAD stays as it is until you click Yes. If no size gives your shape, Taricha says so. When you move a side, move everything that goes along with it too: a hole that FreeCAD keeps in the middle has to be in the middle of your shape.</p>
+          <p>Or change the number in Blender:</p>
+          <ol>
           <li>Click the line from FreeCAD to Blender and open More options. Tick Send the formulas made in FreeCAD to Blender, then Change them in Blender too.</li>
           <li>In Blender, click the object called Formulas and change the number in its custom properties. It is in metres. FreeCAD builds the part again, and Blender gets the new shape.</li>
           </ol>
           <p>Only the numbers go back: your other parts in Blender stay out of FreeCAD. A size that FreeCAD works out with a formula can't be changed this way, only the number it comes from.</p>
+          <h4>FreeCAD parts in SolidWorks or Fusion 360</h4>
+          <p>Between FreeCAD and Blender, parts go as triangles. SolidWorks and Fusion 360 can use the exact shape, where a round hole is still a round hole. Save your document in FreeCAD, connect FreeCAD to one of them and click Start.</p>
+          <p>Taricha writes a .step file beside your document and writes it again each time the parts change. Open that file in the other app. When it changed, load it again there. The file has the exact shapes, but not the named sizes or the steps you built the part with.</p>
+          <p>Taricha never writes over a file of yours. If you change the .step file yourself, it is yours from then on, and the next one gets a new name.</p>
           <h4>Make things move</h4>
           <p>If your Python script has a function called <code>update(t)</code>, the app keeps calling it while the connection runs, and <code>t</code> is the time in seconds. Write <code>control("Speed", 1, 0, 10)</code> in the script and you get a slider in Taricha that starts at 1 and goes from 0 to 10. When you like the movement, Save motion saves it as an animation and a table.</p>
           <p>Connections don't start by themselves. After you open Taricha again, click Start on the ones you need.</p>

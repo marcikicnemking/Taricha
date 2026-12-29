@@ -4,9 +4,13 @@
     python test_taricha_link.py
 """
 
+import array
+import base64
 import fractions
 import json
 import math
+import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -15,6 +19,7 @@ import threading
 import time
 import types
 import unittest
+from importlib.util import find_spec
 from pathlib import Path
 
 SHARED = Path(__file__).resolve().parent
@@ -141,8 +146,10 @@ class Link(unittest.TestCase):
                 self.assertEqual((answer["ok"], answer["result"]), (False, None))
 
     def test_the_assistants_commands_need_the_proof(self):
+        sizes = {"model_size_find", "model_size_set"}, {"model_size_out", "model_size_done"}
+        self.assertTrue(sizes[0] <= set(taricha_code.Code(freecad_adapter.FreeCadHost()).commands()) and sizes[1] <= set(blender_adapter.ACTIONS))
         self.assertTrue({"model_see", "model_act"} <= set(blender_adapter.ACTIONS) & set(taricha_code.Code(freecad_adapter.FreeCadHost()).commands()))
-        for command in ("model_see", "model_act"):
+        for command in ("model_see", "model_act", *sizes[1]):
             self.assertEqual(blender_adapter.LiveLink.answer({"id": "1", "command": command, "payload": {}}, False)["error"], "Blender has no command for this yet")
 
     def test_a_slow_update_leaves_the_app_time(self):
@@ -230,6 +237,12 @@ class Thing(dict):
     __hash__ = object.__hash__
 
 
+class Corners(list):
+    """The corners of a mesh of Blender's, three numbers each."""
+
+    def foreach_get(self, what, into): into[:] = array.array("f", [n for p in self for n in p])
+
+
 class Models(unittest.TestCase):
     parts = [("Box", bytes(36), bytes(12)), ("Box", b"\0\0\x80\x3f" * 9, bytes(12))]  # FreeCAD allows a name twice
 
@@ -246,7 +259,7 @@ class Models(unittest.TestCase):
             users = 1
             def clear_geometry(self): pass
             def update(self): pass
-            def from_pydata(self, points, edges, triangles): self.points = points
+            def from_pydata(self, points, edges, triangles): self.points, self.vertices = points, Corners(points)
 
         folder = types.SimpleNamespace(name="From FreeCAD", objects=types.SimpleNamespace(link=lambda o: None))
         objects = Things()
@@ -260,6 +273,156 @@ class Models(unittest.TestCase):
         for _ in range(3):
             blender_adapter.BlenderHost().model_in(ask)
         self.assertEqual([o.data.points[0][0] for o in objects], [0, 2])
+
+    def test_freecad_sends_a_part_in_a_group_once(self):
+        spot, seen, looks = types.SimpleNamespace(toMatrix=lambda: "m"), types.SimpleNamespace(Visibility=True), []
+
+        def shape(number):
+            s = types.SimpleNamespace(isNull=lambda: False, Faces=[1], hashCode=number)
+            s.copy = lambda: types.SimpleNamespace(tessellate=lambda size: looks.append(1) or ([(0, 0, 0), (1, 0, 0), (0, 1, 0)], [(0, 1, 2)]))
+            return s
+
+        numbers = iter(range(100, 200))  # FreeCAD makes the shape of a group and of a link again each time
+
+        def make(**k):
+            return types.SimpleNamespace(PropertiesList=[], Placement=spot, ViewObject=seen, **k)
+
+        box = make(Name="Box", Label="Box", Shape=shape(lambda: 7), isDerivedFrom=lambda t: False)
+        group = make(Name="Group", Label="Group", Shape=shape(lambda: next(numbers)), Group=[box], isDerivedFrom=lambda t: t == "App::Part")
+        link = make(Name="Link", Label="Link", Shape=shape(lambda: next(numbers)), isDerivedFrom=lambda t: False, getLinkedObject=lambda deep: group)
+        plane = make(Name="XY_Plane", Label="XY-plane", TypeId="App::Plane", Shape=shape(lambda: next(numbers)))
+        document = types.SimpleNamespace(Name="D", Objects=[box, group, plane, link], getObject=lambda n: group)
+        for name, module in {"FreeCAD": types.SimpleNamespace(ActiveDocument=document, listDocuments=lambda: {"D": document}), "FreeCADGui": types.SimpleNamespace()}.items():
+            sys.modules[name] = module
+            self.addCleanup(sys.modules.pop, name)
+        host = freecad_adapter.FreeCadHost()
+        got = host.model_out({"key": "k", "all": True})
+        self.assertEqual([o["name"] for o in got["objects"]], ["Box", "Link"])
+        self.assertTrue(host.model_out({"key": "k", "all": True, "sig": got["sig"]})["same"])
+        self.assertEqual(len(looks), 2)
+        self.assertEqual([o["name"] for o in host.model_out({"key": "p", "names": ["Group"]})["objects"]], ["Group"])
+
+    def test_freecad_writes_exact_shapes_once_they_stand_still(self):
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder)
+        path = os.path.join(folder, "arm.step")
+        spot = types.SimpleNamespace(toMatrix=lambda: "m")
+        shape = types.SimpleNamespace(isNull=lambda: False, Faces=[1], hashCode=lambda: 7)
+        box = types.SimpleNamespace(Name="Box", Label="A box", PropertiesList=[], Shape=shape, Placement=spot, ViewObject=types.SimpleNamespace(Visibility=True))
+        mesh = types.SimpleNamespace(Name="Mesh", Label="A mesh", PropertiesList=[], Mesh=1, Placement=spot, ViewObject=types.SimpleNamespace(Visibility=True))
+        document = types.SimpleNamespace(Name="D", Objects=[box, mesh], FileName="")
+        wrote = []
+
+        def export(parts, to):
+            wrote.append([o.Label for o in parts])
+            with open(to, "w", encoding="utf-8") as f:
+                f.write("step")
+
+        for name, module in {"FreeCAD": types.SimpleNamespace(ActiveDocument=document, listDocuments=lambda: {"D": document}), "FreeCADGui": types.SimpleNamespace(),
+                             "Import": types.SimpleNamespace(export=export), "Part": types.SimpleNamespace()}.items():
+            sys.modules[name] = module
+            self.addCleanup(sys.modules.pop, name)
+        host = freecad_adapter.FreeCadHost()
+        ask = {"key": "k", "all": True, "path": path, "windows_path": path, "new": True}
+        with self.assertRaisesRegex(ValueError, "Save the document"):
+            host.model_step(dict(ask, first=True))
+        document.FileName = os.path.join(folder, "arm.FCStd")
+        first = host.model_step(ask)
+        self.assertTrue(first["wait"] and first["sig"] is None and not wrote)
+        done = host.model_step(ask)
+        self.assertEqual((wrote, os.listdir(folder)), ([["A box"]], ["arm.step"]))
+        self.assertTrue(host.model_step(dict(ask, sig=done["sig"], new=False))["same"])
+        shape.hashCode = lambda: 8  # it moves: not yet
+        self.assertTrue(host.model_step(dict(ask, sig=done["sig"], new=False))["wait"])
+        with self.assertRaisesRegex(ValueError, "already"):  # a file that came in between is the user's
+            host.model_step(dict(ask, sig=done["sig"]))
+        host.model_step(dict(ask, sig=done["sig"], new=False))
+        self.assertEqual((len(wrote), os.listdir(folder)), (3, ["arm.step"]))  # the refused one left nothing
+        shape.hashCode = lambda: 9  # quick to write: at once
+        self.assertNotIn("wait", host.model_step(dict(ask, sig=done["sig"], new=False, quick=True)))
+        document.Objects = [mesh]
+        with self.assertRaisesRegex(ValueError, "mesh"):
+            host.model_step(ask)
+    def copies(self, **parts):
+        """A Blender that shows these copies, as they came."""
+        host, objects = blender_adapter.BlenderHost(), []
+        for name, corners in parts.items():
+            o = Thing(name, types.SimpleNamespace(vertices=Corners(corners), calc_loop_triangles=lambda: None, loop_triangles=[]))
+            o.data.loop_triangles = type("Cut", (list,), {"foreach_get": lambda self, what, into: None})([1])
+            o[host.FROM], o.scale, o.picked, o.select_get = "k:" + name, (1, 1, 1), False, lambda o=o: o.picked
+            host._put["k", name] = blender_adapter.zlib.crc32(host._corners(o))
+            objects.append(o)
+        units = types.SimpleNamespace(system="METRIC", scale_length=1.0)
+        sys.modules["bpy"] = types.SimpleNamespace(data=types.SimpleNamespace(objects=objects), context=types.SimpleNamespace(scene=types.SimpleNamespace(unit_settings=units)))
+        self.addCleanup(sys.modules.pop, "bpy")
+        return host, objects
+
+    def test_blender_knows_which_copy_got_another_shape(self):
+        host, (a, b) = self.copies(A=[(0, 0, 0), (1, 2, 3)], B=[(0, 0, 0), (1, 1, 1)])
+        a.location = (5, 5, 5)  # moved, which isn't another shape
+        with self.assertRaisesRegex(ValueError, "No copy has another shape"):
+            host.model_size_out({"key": "k"})
+        b.scale = (2, 1, 1)
+        got = host.model_size_out({"key": "k"})
+        self.assertEqual((got["part"], taricha_code.unpack(got["vertices"], "f")), ("B", [(0, 0, 0), (2, 1, 1)]))
+        a.data.vertices[1] = (1, 2, 4)
+        with self.assertRaisesRegex(ValueError, "2 copies have another shape. Select one"):
+            host.model_size_out({"key": "k"})
+        a.picked = True
+        self.assertEqual(host.model_size_out({"key": "k"})["part"], "A")
+        host.model_size_done({"key": "k", "part": "B"})
+        self.assertEqual(b.scale, (1, 1, 1))
+
+    @unittest.skipUnless(find_spec("numpy"), "comes with FreeCAD")
+    def test_freecad_finds_the_size_and_changes_nothing(self):
+        made, trials = block_in_freecad(self, width=60.0, tall=20.0, foot=5.0, rise=5.0)
+        host = freecad_adapter.FreeCadHost()
+        host._works_in["k"] = "User"
+
+        def find(change):
+            corners = [n / 1000 for p in made.part.Shape.tessellate(0.1)[0] for n in change(*p)]
+            ask = {"key": "k", "part": "Block", "scale": 1000, "vertices": base64.b64encode(array.array("f", corners)).decode(),
+                   "triangles": base64.b64encode(array.array("i", [i for t in BLOCK for i in t])).decode()}
+            before = dict(made.sizes.numbers)
+            try:
+                return {f["name"]: f["value"] for f in host.model_size_find(ask)["fits"]}
+            finally:
+                self.assertEqual((made.sizes.numbers, list(trials), sys.modules["FreeCAD"].ActiveDocument), (before, ["User"], made))
+
+        self.assertEqual(find(lambda x, y, z: (x * 70 / 60, y, z)), {"width": 70})
+        self.assertEqual(find(lambda x, y, z: (x if x else -10, y, z)), {"width": 70})  # pulled at the other side
+        self.assertEqual(find(lambda x, y, z: (x, y, z + 4 if z else z)), {"foot": 9, "rise": 9})  # two of them
+        for nothing in (lambda x, y, z: (x, y, z), lambda x, y, z: (x + 9, y, z), lambda x, y, z: (x * 2, y, z * 2), lambda x, y, z: (x + z, y, z), lambda x, y, z: (x, y * 1.5, z)):
+            self.assertEqual(find(nothing), {})
+        made.sizes.breaks = True
+        with self.assertRaisesRegex(RuntimeError, "no memory"):
+            find(lambda x, y, z: (x * 2, y, z))
+
+    def test_a_broken_shape_changes_no_size(self):
+        """What comes from the other app may be anything: no such answer becomes a size, and nothing in the document changes."""
+        made, trials = block_in_freecad(self, width=60.0, tall=20.0, foot=5.0, rise=5.0)
+        host = freecad_adapter.FreeCadHost()
+        host._works_in["k"] = "User"
+        right = [n / 1000 for p in made.part.Shape.tessellate(0.1)[0] for n in p]
+        corners = [i for t in BLOCK for i in t]
+        before = dict(made.sizes.numbers)
+
+        def find(numbers, order=corners, part="Block"):
+            ask = {"key": "k", "part": part, "scale": 1000, "vertices": base64.b64encode(array.array("f", numbers)).decode(),
+                   "triangles": base64.b64encode(array.array("i", order)).decode()}
+            try:
+                return host.model_size_find(ask)["fits"]
+            except Exception as e:  # refused is fine too
+                return "refused: %s" % type(e).__name__
+
+        for bad in ([math.nan] * len(right), [math.inf] * len(right), [math.nan, *right[1:]], [1e38] * len(right), [], right[:-1], right[:-3]):
+            self.assertIn(find(bad) or "nothing", ("nothing", "refused: ValueError", "refused: error"), bad[:3])
+        self.assertIn("refused", find(right, [9999, -1, 0, *corners[3:]]))
+        self.assertIn("refused", find(right, part="../../else"))
+        for name, was, unit in (("nobody", 60.0, "mm"), ("width", 61.0, "mm"), ("width", 60.0, "kg"), ("width", math.nan, "mm"), ("__class__", 60.0, "mm")):
+            with self.assertRaises(ValueError):
+                host.model_size_set({"key": "k", "part": "Block", "name": name, "was": was, "value": 70.0, "unit": unit})
+        self.assertEqual((made.sizes.numbers, list(trials), sys.modules["FreeCAD"].ActiveDocument), (before, ["User"], made))
 
     def test_formulas_taken_out_of_the_scene_are_gone_and_come_back(self):
         class Empty(dict):
@@ -474,6 +637,84 @@ class Assistant(unittest.TestCase):
         doc.Objects[0].Label = doc.Objects[1].Label = "Twin"
         with self.assertRaisesRegex(ValueError, "2 parts are called Twin"):
             act(delete("Twin"))
+
+
+# The twelve triangles of a block. Its corners go by x first, then y, then z.
+BLOCK = [(0, 1, 3), (0, 3, 2), (4, 6, 7), (4, 7, 5), (0, 4, 5), (0, 5, 1), (2, 3, 7), (2, 7, 6), (0, 2, 6), (0, 6, 4), (1, 5, 7), (1, 7, 3)]
+
+
+def block_in_freecad(test, **numbers):
+    """A FreeCAD with one block, `width` long, 30 deep and `foot + rise` high, driven by a variable set."""
+    where = types.SimpleNamespace(multiply=lambda other: where, inverse=lambda: where)
+
+    class Amount(float):
+        Value = property(float)
+        Unit = types.SimpleNamespace(Signature=(1, 0, 0, 0, 0, 0, 0, 0))
+        def getValueAs(self, unit): return float(self)
+
+    class Sizes:
+        TypeId, Name, Label, ExpressionEngine, breaks = "App::VarSet", "Sizes", "Sizes", [], False
+
+        def __init__(self, numbers): self.__dict__["numbers"] = dict(numbers)
+        PropertiesList = property(lambda self: list(self.numbers))
+        def evalExpression(self, name): return Amount(self.numbers[name])
+
+        def __setattr__(self, name, value):
+            if name == "breaks":
+                self.__dict__[name] = value
+            else:
+                self.numbers[name] = float(value.split()[0])
+
+    class Shape:
+        Faces = [1]
+
+        def __init__(self, n):
+            self.size = x, y, z = n["width"], 30.0, n["foot"] + n["rise"]
+            self.Area, self.Volume = 2 * (x * y + y * z + z * x), x * y * z
+            self.BoundBox = types.SimpleNamespace(XLength=x, YLength=y, ZLength=z)
+
+        def copy(self): return self
+        def isNull(self): return False
+        def isSame(self, other): return self is other
+        def tessellate(self, fine): return [(x, y, z) for x in (0, self.size[0]) for y in (0, self.size[1]) for z in (0, self.size[2])], BLOCK
+
+    class Document:
+        def __init__(self, name): self.Name, self.Objects = name, []
+
+        def fill(self, numbers):
+            self.sizes, self.part = Sizes(numbers), types.SimpleNamespace(
+                Name="Block", Label="Block", TypeId="Part::Box", PropertiesList=[], ExpressionEngine=[], Placement=where, isValid=lambda: True, Shape=Shape(numbers))
+            self.Objects = [self.sizes, self.part]
+            return self.part
+
+        def copyObject(self, o, whole):
+            part = self.fill(user.sizes.numbers)
+            self.sizes.breaks = user.sizes.breaks
+            return part
+
+        def getObject(self, name): return next((o for o in self.Objects if o.Name == name), None)
+        def getObjectsByLabel(self, label): return [o for o in self.Objects if o.Label == label]
+
+        def recompute(self):
+            if self.sizes.breaks:
+                raise RuntimeError("no memory")
+            self.part.Shape = Shape(self.sizes.numbers)
+
+    user = Document("User")
+    user.fill(numbers)
+    there = {"User": user}
+    app = types.SimpleNamespace(ActiveDocument=user, listDocuments=lambda: there, closeDocument=there.pop,
+                                Units=types.SimpleNamespace(Quantity=lambda text: Amount(float(text.split()[0]) * 1000)))
+
+    def new(name, label, hidden, temporary):
+        test.assertTrue(hidden and temporary)
+        app.ActiveDocument = there[name] = Document(name)
+        return app.ActiveDocument
+
+    app.newDocument, app.setActiveDocument = new, lambda name: setattr(app, "ActiveDocument", there[name])
+    sys.modules["FreeCAD"] = app
+    test.addCleanup(sys.modules.pop, "FreeCAD")
+    return user, there
 
 
 class Vector(tuple):

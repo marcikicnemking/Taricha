@@ -30,6 +30,8 @@ const TESTS = {
   'formulas-next': { core: ['core', 'packs', 'formulas'], widths: [1400, 900] },
   'formulas-line': { core: ['core', 'packs', 'formulas', 'formulas-line'], widths: [1400, 900] },
   connections: { core: ['core', 'packs', 'formulas', 'connections'], widths: [1400, 900] },
+  exact: { core: ['core', 'packs', 'formulas', 'connections'], widths: [1400] },
+  'find-size': { core: ['core', 'packs', 'formulas', 'connections', 'find-size'], widths: [1400, 900] },
   'own-formulas': { core: ['core', 'packs', 'formulas', 'connections', 'own-formulas'], widths: [1400, 900] },
 };
 

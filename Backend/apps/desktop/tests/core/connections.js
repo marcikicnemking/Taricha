@@ -15,9 +15,14 @@
     python: ['py'],
     vscode: []
   };
-  const model = c => ['blender', 'freecad'].includes(c.from) && ['blender', 'freecad'].includes(c.to);
+  const model = c => (['blender', 'freecad'].includes(c.from) && ['blender', 'freecad'].includes(c.to)) || (c.from === 'freecad' && c.to === 'solidworks');
   const check = c => {
     const to = c.to;
+    if (to === 'solidworks') {
+      if (c.from !== 'freecad' || c.file)
+        throw 'SolidWorks gets exact shapes, only from FreeCAD and without a file';
+      return { kind: 'model', text: 'Taricha writes the parts with their exact shapes into a .step file', needs_unit: false };
+    }
     if (!c.file) {
       if (model(c))
         return {
@@ -71,7 +76,7 @@
         return { ...l, plan, problem };
       });
     if (c === 'conn_targets')
-      return ['blender', 'freecad', 'python'];
+      return ['blender', 'freecad', 'python', 'solidworks'];
     if (c === 'conn_ways')
       return { parts: model(a), files: TAKES[a.to] || [] };
     if (c === 'conn_check')

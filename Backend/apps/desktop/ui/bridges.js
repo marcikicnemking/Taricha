@@ -76,7 +76,8 @@ const LINK_WAIT = 60000;   // a big app can take this long to start
 const openingNow = new Set();
 // how: 'inside' or 'outside' for one more window of an app that may be open.
 async function openTool(t, how) {
-  if (openingNow.has(t.id)) return;   // a double click starts it once
+  // A double click starts it once, and so does a second Start while it loads.
+  if (openingNow.has(t.id) || (!how && state.opening[t.id]?.busy)) return;
   openingNow.add(t.id);
   try { await startTool(t, how); } finally { openingNow.delete(t.id); }
 }

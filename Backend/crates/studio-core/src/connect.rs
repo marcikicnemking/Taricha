@@ -43,6 +43,8 @@ const LOOK_BESIDE: Duration = Duration::from_millis(80);
 const ASK_EVERY: Duration = Duration::from_millis(400);
 /// How often an app is asked whether its parts changed.
 const ASK_PARTS: Duration = Duration::from_millis(80);
+/// What an add-on needs to answer at all, however small the question.
+const ANSWER: Duration = Duration::from_millis(50);
 const CALL_LIMIT: Duration = Duration::from_secs(60);
 const MAX_SCRIPT: u64 = 2 * 1024 * 1024;
 /// The end of what a program printed that the page gets.
@@ -55,6 +57,9 @@ pub const ANY_FILE: &str = "file";
 const RUNS_CODE: &[&str] = &["blender", "freecad", "kicad", "qgis", "krita"];
 /// Apps that send and take parts live, and the unit they work in.
 const MODELS: &[(&str, &str)] = &[("blender", "m"), ("freecad", "mm")];
+/// Apps without an add-on that read exact shapes: FreeCAD's parts go into a
+/// STEP file for them, beside its document.
+const EXACT: &[&str] = &["solidworks", "fusion360"];
 /// Files an app's add-on reads. The same endings are in the add-ons.
 const READS: &[(&str, &[&str])] = &[
     ("blender", &["stl", "obj", "ply", "gltf", "glb", "fbx", "usd", "usda", "usdc", "usdz", "abc", "svg"]),
@@ -138,6 +143,8 @@ pub struct Ways {
 enum Step {
     Code,
     Model,
+    /// Parts as a STEP file, written again when they change.
+    Exact,
     Read,
     /// Entry of `files::RUNS`.
     Run(usize),
@@ -178,6 +185,21 @@ impl Default for Now {
     }
 }
 
+/// A named number in FreeCAD that gives the shape made in Blender.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Size {
+    pub name: String,
+    pub was: f64,
+    pub value: f64,
+    pub unit: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Sizes {
+    pub part: String,
+    pub fits: Vec<Size>,
+}
+
 struct Running {
     stop: Arc<AtomicBool>,
     now: Now,
@@ -196,6 +218,8 @@ pub struct Connections {
     /// Programs being run, so closing Taricha can wait for them to end.
     programs: Arc<std::sync::atomic::AtomicUsize>,
     told: Mutex<Option<Told>>,
+    /// Taricha changed a part itself: the links that follow parts look at once.
+    changed: tokio::sync::Notify,
 }
 
 /// A lock that a panic elsewhere doesn't take down with it.
@@ -227,7 +251,7 @@ fn scale(from: &str, to: &str) -> Result<f64> {
 
 /// Every tool a connection can go to.
 pub fn targets() -> Vec<&'static str> {
-    KNOWN_TOOLS.iter().map(|(id, _)| *id).filter(|id| RUNS_CODE.contains(id) || !reads(id).is_empty() || files::runs_of(id).next().is_some()).collect()
+    KNOWN_TOOLS.iter().map(|(id, _)| *id).filter(|id| RUNS_CODE.contains(id) || EXACT.contains(id) || !reads(id).is_empty() || files::runs_of(id).next().is_some()).collect()
 }
 
 /// Links of one group that no longer hang together (one in the middle was
@@ -265,6 +289,10 @@ fn sends_parts(from: &str, to: &str) -> bool {
     from != to && model_unit(from).is_some() && model_unit(to).is_some()
 }
 
+fn sends_exact(from: &str, to: &str) -> bool {
+    from == "freecad" && EXACT.contains(&to)
+}
+
 /// The files a tool takes as they are, as the user reads them: ".step", "controldict".
 fn takes(to: &str) -> Vec<String> {
     let code = RUNS_CODE.contains(&to).then(|| ".py".to_string());
@@ -289,11 +317,15 @@ fn known(from: &str, to: &str) -> Result<()> {
 /// What the user can choose to send over a line.
 pub fn ways(from: &str, to: &str) -> Result<Ways> {
     known(from, to)?;
-    Ok(Ways { parts: sends_parts(from, to), files: takes(to).iter().map(|e| e.trim_start_matches('.').to_string()).collect() })
+    Ok(Ways { parts: sends_parts(from, to) || sends_exact(from, to), files: takes(to).iter().map(|e| e.trim_start_matches('.').to_string()).collect() })
 }
 
 /// How `file` gets from one app into another, or why it can't.
 fn step(from: &str, to: &str, file: &str) -> Result<Step> {
+    if EXACT.contains(&to) {
+        ensure!(sends_exact(from, to) && file.is_empty(), "{} gets exact shapes, only from FreeCAD and without a file. Taricha writes the .step file itself", name(to));
+        return Ok(Step::Exact);
+    }
     if file.is_empty() {
         ensure!(from != to, "Choose two different apps, or a file");
         if sends_parts(from, to) {
@@ -340,6 +372,7 @@ fn describe(c: &Connection, s: &Step) -> Plan {
     let (kind, text, needs_unit) = match s {
         Step::Code => ("code", format!("Each time you save {file}, it runs in {to}. A function update(t) in it keeps running there."), false),
         Step::Model => ("model", format!("{to} shows a copy of the parts, in the right size. Change their shape in {}: the copy follows, and a shape you change on the copy is replaced.", name(&c.from)), false),
+        Step::Exact => ("model", format!("Taricha writes the parts with their exact shapes into a .step file beside your FreeCAD document, again after each change. Open that file in {to}, and load it again there to see a change."), false),
         Step::Read => ("file", format!("Each time {file} is saved, {to} shows the new version."), no_unit(&ending(Path::new(&c.file)))),
         Step::Run(id) => {
             let tool = files::run_tool(*id);
@@ -552,7 +585,7 @@ enum Look {
 
 impl Connections {
     pub fn new(hub: HubHandle, file: Option<PathBuf>) -> Arc<Self> {
-        Arc::new(Self { hub, file, list: Mutex::new(None), writing: Mutex::default(), running: Mutex::default(), programs: Arc::default(), told: Mutex::new(None) })
+        Arc::new(Self { hub, file, list: Mutex::new(None), writing: Mutex::default(), running: Mutex::default(), programs: Arc::default(), told: Mutex::new(None), changed: Default::default() })
     }
 
     /// Call `f` when a connection's state changes.
@@ -749,6 +782,7 @@ impl Connections {
             match &work {
                 Step::Code => me.code(&c, &stop).await,
                 Step::Model => me.model(&c, &stop).await,
+                Step::Exact => me.exact(&c, &stop).await,
                 Step::Read => me.read(&c, &stop).await,
                 Step::Run(_) | Step::RunThen(..) => me.run(&c, &stop, &work).await,
             }
@@ -817,6 +851,43 @@ impl Connections {
         let ask = json!({ "key": id, "seconds": seconds, "fps": 30, "windows_path": model_there, "path": model, "table_windows_path": table_there, "table_path": table });
         self.hub.call(&c.to, "model_motion", ask, Duration::from_secs(120)).await.map_err(|e| anyhow::anyhow!(old_addon(&c.to, &e)))?;
         Ok(vec![model, table])
+    }
+
+    /// The two apps of a running connection that shows FreeCAD's parts in Blender.
+    fn sizes_of(&self, id: &str) -> Result<Connection> {
+        let c = self.get(id)?;
+        ensure!(c.from == "freecad" && c.to == "blender" && c.file.is_empty(), "only a part from FreeCAD in Blender has sizes to find");
+        ensure!(lock(&self.running).contains_key(id), "this connection is off");
+        Ok(c)
+    }
+
+    /// Which number in FreeCAD gives the shape the user made of a copy in
+    /// Blender. This only looks: `size_set` changes it, after a click.
+    pub async fn size_find(&self, id: &str) -> Result<Sizes> {
+        let c = self.sizes_of(id)?;
+        let mut ask = self.hub.call(&c.to, "model_size_out", json!({ "key": id }), CALL_LIMIT).await.map_err(|e| anyhow::anyhow!(old_addon(&c.to, &e)))?;
+        let per_unit = ask["per_unit"].as_f64().filter(|n| n.is_finite() && *n > 0.0).unwrap_or(1.0);
+        ask["scale"] = json!(scale(ask["unit"].as_str().unwrap_or_default(), unit_of(&c.from))? * per_unit);
+        ask["key"] = json!(id);
+        let part = ask["part"].clone();
+        let mut got = self.hub.call(&c.from, "model_size_find", ask, CALL_LIMIT).await.map_err(|e| anyhow::anyhow!(old_addon(&c.from, &e)))?;
+        got["part"] = part;
+        Ok(serde_json::from_value(got)?)
+    }
+
+    /// The user said yes to one of them: FreeCAD builds the part again, and it
+    /// comes back over the connection.
+    pub async fn size_set(&self, id: &str, part: &str, size: &Size) -> Result<()> {
+        let c = self.sizes_of(id)?;
+        ensure!(size.value.is_finite(), "a size takes a number");
+        let ask = json!({ "key": id, "part": part, "name": size.name, "was": size.was, "value": size.value, "unit": size.unit });
+        self.hub.call(&c.from, "model_size_set", ask, CALL_LIMIT).await?;
+        self.look_now();
+        self.hub.call(&c.to, "model_size_done", json!({ "key": id, "part": part }), CALL_LIMIT).await.map(|_| ())
+    }
+
+    pub(crate) fn look_now(&self) {
+        self.changed.notify_waiters();
     }
 
     /*──────────────── The kinds of work ────────────────*/
@@ -971,8 +1042,83 @@ impl Connections {
             }
             // A big model takes its app a moment: leave it time to work, less
             // while the parts move, or they would do it in jerks.
-            tokio::time::sleep(if moved { begun.elapsed() / 2 } else { ASK_PARTS.max(begun.elapsed() * 3) }).await;
+            let pause = if moved { begun.elapsed() / 2 } else { ASK_PARTS.max(begun.elapsed().saturating_sub(ANSWER) * 3) };
+            let _ = tokio::time::timeout(pause, self.changed.notified()).await;
         }
+    }
+
+    async fn exact(&self, c: &Connection, stop: &Arc<AtomicBool>) {
+        let mut names = if c.parts.is_empty() { Value::Null } else { json!(c.parts) };
+        let (mut sig, mut document) = (Value::Null, None);
+        let mut link = None;
+        // How long the last writing took. Parts that are quick go at once, others
+        // have to stand still for as long, or FreeCAD would stutter while they move.
+        let mut took: Option<Duration> = None;
+        while !stop.load(Ordering::Relaxed) {
+            let begun = Instant::now();
+            let mut pause = ASK_PARTS;
+            let live = self.hub.live(&c.from).map(|l| l.conn);
+            if live.is_none() {
+                link = None;
+                self.say(&c.id, stop, "waiting", self.waiting(&c.from));
+            } else {
+                if link != live {
+                    (sig, document) = (Value::Null, None); // it then takes the document in front
+                }
+                match self.send_step(c, stop, &names, &sig, document.as_deref(), took.is_some_and(|t| t < ANSWER * 2)).await {
+                    Ok((n, s, d, wait)) => {
+                        link = live;
+                        if wait {
+                            pause = took.unwrap_or_default().max(LOOK_AGAIN);
+                        } else if s != sig {
+                            took = Some(begun.elapsed());
+                        }
+                        if n != names {
+                            let list: Vec<String> = serde_json::from_value(n.clone()).unwrap_or_default();
+                            self.update(&c.id, |c| c.parts = list);
+                        }
+                        (names, sig, document) = (n, s, Some(d));
+                    }
+                    Err(e) => {
+                        pause = Duration::from_secs(1); // a file that is in use, or a document that isn't saved
+                        self.say(&c.id, stop, "error", old_addon(&c.from, &e));
+                    }
+                }
+            }
+            let _ = tokio::time::timeout(pause.max(begun.elapsed().saturating_sub(ANSWER) * 3), self.changed.notified()).await;
+        }
+    }
+
+    /// One look at the parts, written into the STEP file of `document` if they
+    /// changed. Only a file this connection made for that document is replaced.
+    async fn send_step(&self, c: &Connection, stop: &Arc<AtomicBool>, names: &Value, sig: &Value, document: Option<&Path>, quick: bool) -> Result<(Value, Value, PathBuf, bool)> {
+        let made = self.get(&c.id)?.made.filter(|m| document.is_some_and(|d| files::named_after(&m.path, d)));
+        // One that somebody changed gets a new one beside it, but only when the parts change.
+        let gone = !made.as_ref().is_some_and(|m| m.path.is_file());
+        let own = made.and_then(|m| m.untouched());
+        let new = own.is_none();
+        let to = document.map(|d| files::Writing::to(own, d, "step"));
+        let mut ask = json!({ "key": c.id, "names": names, "all": c.all, "sig": if gone { &Value::Null } else { sig }, "first": document.is_none(), "new": new, "quick": quick });
+        if let Some(to) = &to {
+            let (own, windows) = Self::paths(&to.0);
+            (ask["path"], ask["windows_path"]) = (json!(own), json!(windows));
+        }
+        let got = self.hub.call(&c.from, "model_step", ask, CALL_LIMIT).await?;
+        // It decides where Taricha writes: only beside a document in a folder that is there.
+        let document = PathBuf::from(own_path(got["file"].as_str().unwrap_or_default()));
+        ensure!(document.is_absolute() && document.file_name().is_some() && document.parent().is_some_and(Path::is_dir), "FreeCAD didn't say where its document is");
+        let wait = got.get("wait") == Some(&json!(true));
+        let same = got.get("same") == Some(&json!(true));
+        if let Some(to) = to.filter(|_| !wait && !(same && new)) {
+            if !same {
+                let mark = Made::of(&to.0).context("The STEP file isn't where FreeCAD wrote it")?;
+                self.update(&c.id, |c| c.made = Some(mark));
+                self.set(&c.id, stop, |n| n.count += 1);
+            }
+            let file = to.0.file_name().unwrap_or_default().to_string_lossy().to_string();
+            self.say(&c.id, stop, "live", format!("{file} is up to date, beside your FreeCAD document. Open it in {}", name(&c.to)));
+        }
+        Ok((got["names"].clone(), got["sig"].clone(), document, wait))
     }
 
     async fn send_parts(&self, c: &Connection, stop: &Arc<AtomicBool>, names: &Value, sig: &Value, first: bool) -> Result<(Value, Value)> {

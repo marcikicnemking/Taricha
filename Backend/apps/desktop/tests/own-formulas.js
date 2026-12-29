@@ -79,6 +79,16 @@ test(async () => {
   ok('then a number goes back', M.own.blender[0] === 'width = 4', M.own.blender);
   ok('what is changed in FreeCAD is read', studio.formulas.both('freecad'));
   ok('and the line stays one way', !calls.some(c => c[0] === 'conn_save'), calls.filter(c => c[0] === 'conn_save'));
+  const took = [];
+  for (let n = 11; n < 19; n++) {
+    await wait(300 + n * 13);
+    t0 = performance.now();
+    M.backFrom = { freecad: Sh().replace(/width = \d+/, `width = ${n}`) };
+    while (M.own.blender[0] !== `width = ${n}` && performance.now() - t0 < 3000) await wait(5);
+    M.backFrom = null;
+    took.push(Math.round(performance.now() - t0));
+  }
+  ok('from FreeCAD into the sheet and on to Blender in under 300 ms', took.sort((a, b) => a - b)[4] < 300, took);
   btn('Choose formulas').click();
   await wait(200);
   const said = q('#formulaPane').textContent;

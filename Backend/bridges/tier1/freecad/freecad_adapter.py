@@ -13,6 +13,7 @@ import math
 import os
 import re
 import tempfile
+import time
 
 try:
     import taricha_code  # beside this file in the add-on
@@ -130,6 +131,7 @@ class FreeCadHost(taricha_code.Host if taricha_code else object):
     def __init__(self):
         self._documents = {}  # connection -> documents its code opened
         self._shapes = {}     # (document, object) -> (stamp, points, triangles, shape)
+        self._exact = {}      # connection -> (sign, shapes) as last asked, for model_step
         self._works_in = {}   # connection -> the document it follows or fills
         self._places = {}     # (connection, label) -> where the file put the part
 
@@ -217,8 +219,8 @@ class FreeCadHost(taricha_code.Host if taricha_code else object):
         shape.Placement = place
         return shape.Topology if hasattr(o, "Mesh") else shape.tessellate(0.1)
 
-    def model_out(self, request):
-        """The parts to follow as triangles, or "same" when nothing changed."""
+    def _followed(self, request):
+        """The document, the names of the parts to follow (None: all of them) and the parts."""
         import FreeCAD  # noqa: PLC0415
         import FreeCADGui  # noqa: PLC0415
 
@@ -231,8 +233,8 @@ class FreeCadHost(taricha_code.Host if taricha_code else object):
         self._works_in[key] = d.Name
 
         def solid(o):
-            if self.FROM in o.PropertiesList:
-                return False
+            if self.FROM in o.PropertiesList or getattr(o, "TypeId", "") in ("App::Plane", "Part::DatumPlane"):
+                return False  # not the endless planes to draw on, which each group has
             if hasattr(o, "Mesh"):
                 return True
             shape = getattr(o, "Shape", None)
@@ -244,7 +246,8 @@ class FreeCadHost(taricha_code.Host if taricha_code else object):
 
         names = request.get("names")
         if request.get("all"):
-            chosen, names = [o for o in d.Objects if o.ViewObject and o.ViewObject.Visibility and solid(o)], None
+            # Not a group: the parts in it are in the list themselves.
+            chosen, names = [o for o in d.Objects if o.ViewObject and o.ViewObject.Visibility and not self._group(o) and solid(o)], None
         else:
             if not names:
                 def whole(o):
@@ -257,16 +260,78 @@ class FreeCadHost(taricha_code.Host if taricha_code else object):
             chosen = [o for o in (d.getObject(n) for n in names) if o is not None and solid(o)]
             if not chosen:
                 raise ValueError("The parts this connection follows aren't in this document. Stop it, or edit it to follow others")
+        return d, names, chosen
+
+    @staticmethod
+    def _group(o):
+        return hasattr(o, "isDerivedFrom") and o.isDerivedFrom("App::Part")
+
+    def _made_of(self, o):
+        """The shapes behind a part, each with its place. FreeCAD makes the one of a link or a group again at each look."""
+        how = str([getattr(o, name, None) for name in ("ScaleVector", "ElementCount", "PlacementList")])  # a link can be larger, or several
+        o = o.getLinkedObject(True) if hasattr(o, "getLinkedObject") else o
+        if self._group(o):
+            inside = [c for c in o.Group if c.ViewObject and c.ViewObject.Visibility and hasattr(c, "Placement")]
+            return [(shape, how + str(c.Placement.toMatrix()) + spot) for c in inside for shape, spot in self._made_of(c)]
+        return [(o.Shape, how)] if hasattr(o, "Shape") else []
+
+    def model_step(self, request):
+        """Write the parts to follow into a STEP file, with their exact shapes. "wait" while they still change, unless they are quick to write."""
+        import Import  # noqa: PLC0415
+        import Part  # noqa: PLC0415
+
+        d, names, chosen = self._followed(request)
+        if not d.FileName:
+            raise ValueError("Save the document in FreeCAD first. The STEP file goes beside it")
+        chosen = [o for o in chosen if not hasattr(o, "Mesh")]
+        if not chosen:
+            raise ValueError("These parts are meshes, which have no exact shape. Choose solid parts")
+        places = [self._place(o) for o in chosen]
+        shapes = [self._made_of(o) for o in chosen]
+        sig = str(hash(tuple((o.Label, tuple((s.hashCode(), spot) for s, spot in made), str(p.toMatrix())) for o, made, p in zip(chosen, shapes, places))))
+        head = {"names": names, "sig": sig, "file": d.FileName}
+        if sig == request.get("sig"):
+            return dict(head, same=True)
+        # The shapes are kept too: a hash is an address, which must not be used again.
+        before, self._exact[request["key"]] = self._exact.get(request["key"]), (sig, shapes)
+        moved = before is None or before[0] != sig
+        if not request.get("path") or (moved and not request.get("quick")):
+            return dict(head, sig=request.get("sig"), wait=True)
+        path = taricha_code.local_path(request)
+        # Written beside it first, so that nobody reads half a file.
+        handle, half = tempfile.mkstemp(suffix=".step", dir=os.path.dirname(path))
+        os.close(handle)
+        try:
+            if all(not self._group(o) and str(o.Placement.toMatrix()) == str(p.toMatrix()) for o, p in zip(chosen, places)):
+                Import.export(chosen, half)
+            else:
+                # shortcut: parts in a group that was moved lose their names, because Import.export leaves them where the group was.
+                placed = [o.Shape.copy() for o in chosen]
+                for s, p in zip(placed, places):
+                    s.Placement = p
+                Part.makeCompound(placed).exportStep(half)
+            if request.get("new") and os.path.lexists(path):
+                raise ValueError("%s is there already" % os.path.basename(path))
+            os.replace(half, path)
+        finally:
+            if os.path.exists(half):
+                os.remove(half)
+        return head
+
+    def model_out(self, request):
+        """The parts to follow as triangles, or "same" when nothing changed."""
+        d, names, chosen = self._followed(request)
         objects, points = [], 0
         for o in chosen:
-            place = o.getGlobalPlacement() if hasattr(o, "getGlobalPlacement") else o.Placement
-            stamp = (o.Shape.hashCode() if hasattr(o, "Shape") else None, str(place.toMatrix()))
+            place = self._place(o)
+            made = self._made_of(o)
+            stamp = ([(s.hashCode(), spot) for s, spot in made], str(place.toMatrix()))
             kept = self._shapes.get((d.Name, o.Name))
-            if kept is None or stamp[0] is None or kept[0] != stamp:
+            if kept is None or not made or kept[0] != stamp:
                 corners, triangles = self._triangles(o, place)
                 # The shape is kept too: its hash is an address, which must not be used again.
                 kept = self._shapes[(d.Name, o.Name)] = (stamp, array.array("f", [n for p in corners for n in (p[0], p[1], p[2])]),
-                                                         array.array("i", [i for t in triangles for i in t]), getattr(o, "Shape", None))
+                                                         array.array("i", [i for t in triangles for i in t]), made)
             points += len(kept[1]) // 3
             if points > 400000:
                 raise ValueError("this is over 400,000 points, too much to send live")
@@ -430,13 +495,13 @@ class FreeCadHost(taricha_code.Host if taricha_code else object):
     # The user's own formulas: spreadsheet cells with an alias, variable sets,
     # and the formulas in the parts themselves.
 
-    def _own(self):
+    def _own(self, d=None):
         """Name -> (object, alias or property, what is written there or None)."""
         import FreeCAD  # noqa: PLC0415
 
-        d, ours, found = FreeCAD.ActiveDocument, self._sheet(), []
+        d, found = d or FreeCAD.ActiveDocument, []
         for o in d.Objects if d else ():
-            if o == ours:
+            if hasattr(o, "taricha_formulas"):
                 continue
             if o.TypeId == "Spreadsheet::Sheet":
                 for cell in o.getUsedCells():
@@ -491,26 +556,203 @@ class FreeCadHost(taricha_code.Host if taricha_code else object):
             rows.append({"name": name, "text": text, "value": got[0], "unit": got[1]})
         return {"rows": rows}
 
+    def _number(self, o, path, text):
+        """(number, unit) as the user wrote it, or None for a formula and what isn't a number."""
+        import FreeCAD  # noqa: PLC0415
+
+        number = re.fullmatch(r"([-+]?[\d.]+(?:[eE][-+]?\d+)?)\s*(.*)", text or "")
+        try:
+            value, base = self._at(o, path)
+            if not base:
+                return (value, "") if text is None or number and not number[2] else None
+            unit = (number[2] if number else "") or {"m^1": "mm", "rad": "deg"}.get(base, base)
+            value = float(FreeCAD.Units.Quantity("%r %s" % (value, base)).getValueAs(unit))
+            # "5 mm + 3 mm" starts with a number too, but isn't one.
+            return (value, unit) if text is None or number and math.isclose(value, float(number[1]), rel_tol=1e-6, abs_tol=1e-9) else None
+        except Exception:  # noqa: BLE001 - FreeCAD raises its own kinds for what isn't a unit
+            return None
+
+    @staticmethod
+    def _write(o, path, text, value, unit):
+        new = "%r %s" % (value, unit) if unit else "%r" % value
+        if o.TypeId == "Spreadsheet::Sheet":
+            o.set(path, "=" + new)
+        elif text is None:
+            setattr(o, path, new if unit else type(getattr(o, path))(value))
+        else:
+            o.setExpression(path, new)
+
     def model_formulas_set(self, request):
         import FreeCAD  # noqa: PLC0415
 
         own = self._own()
         for name, value in request["values"].items():
             o, path, text = own.get(name, (None, "", None))
-            number = re.fullmatch(r"[-+]?[\d.]+(?:[eE][-+]?\d+)?\s*(.*)", text or "")
-            if o is None or (text is not None and not number):  # a formula isn't the user's number
+            number = o and self._number(o, path, text)
+            if not number:  # a formula isn't the user's number
                 continue
             _, base = self._at(o, path)
-            unit = (number[1] if number else "") or ("mm" if base == "m^1" else "deg" if base == "rad" else base)
-            new = ("%r %s" % (float(FreeCAD.Units.Quantity("%r %s" % (value, base)).getValueAs(unit)), unit)) if base else "%r" % value
-            if o.TypeId == "Spreadsheet::Sheet":
-                o.set(path, "=" + new)
-            elif text is None:
-                setattr(o, path, new if base else type(getattr(o, path))(value))
-            else:
-                o.setExpression(path, new)
+            if base:
+                value = float(FreeCAD.Units.Quantity("%r %s" % (value, base)).getValueAs(number[1]))
+            self._write(o, path, text, value, number[1])
         if own:
             FreeCAD.ActiveDocument.recompute()
+        return {}
+
+    # Which number gives the shape the user made of a copy in the other app.
+    # Tried on a hidden copy of the part, so the user's document never changes.
+
+    TRY_FOR = 3.0  # seconds: FreeCAD stands still meanwhile
+
+    def _sent(self, request):
+        """The connection's document and the part of that name in it."""
+        d = self._own_document(str(request["key"]))
+        parts = [o for o in d.getObjectsByLabel(request["part"]) if self.FROM not in o.PropertiesList] if d else []
+        if len(parts) != 1:
+            raise ValueError("%s parts in FreeCAD are called %s" % (len(parts) or "No", request["part"]))
+        return d, parts[0]
+
+    def model_size_find(self, request):
+        import FreeCAD  # noqa: PLC0415
+        import numpy as np  # noqa: PLC0415 - comes with FreeCAD
+
+        d, o = self._sent(request)
+        want = np.array(taricha_code.unpack(request["vertices"], "f", request["scale"]))
+        front = FreeCAD.ActiveDocument or d
+        trial = FreeCAD.newDocument("TarichaTrial", "TarichaTrial", True, True)  # hidden, and never saved
+        try:
+            FreeCAD.setActiveDocument(front.Name)
+            part = trial.copyObject(o, True)
+            carries = self._place(o).multiply(o.Placement.inverse())  # what it is in stays behind
+            numbers = []
+            for name, (whose, path, text) in self._own(d).items():
+                there, number = trial.getObject(whose.Name), self._number(whose, path, text)
+                named = whose.TypeId in ("App::VarSet", "Spreadsheet::Sheet")
+                if named and number and there is not None and there.Label == whose.Label:
+                    numbers.append((name, (there, path, text), *number))
+            until = time.monotonic() + self.TRY_FOR
+
+            def shown(it, place):
+                points, triangles = self._triangles(it, place)
+                return np.array([tuple(p) for p in points]).reshape(-1, 3), triangles
+
+            def build():
+                if time.monotonic() > until:
+                    raise ValueError("%s takes FreeCAD too long to build, so its sizes can't be tried" % o.Label)
+                old = part.Shape
+                trial.recompute()
+                if not part.isValid() or part.Shape.isNull() or part.Shape.isSame(old):
+                    return None
+                return shown(part, carries.multiply(part.Placement))[0]
+
+            def paired(points, built):
+                """`built` in the order of `points`: FreeCAD lists the corners anew each time. None when they aren't the same ones."""
+                if built is None or built.shape != points.shape:
+                    return None
+                near = []
+                for some in np.array_split(points, len(points) // 1000 + 1):
+                    near.append(((built ** 2).sum(axis=1) - 2 * some @ built.T).argmin(axis=1))
+                near = np.concatenate(near)
+                return built[near] if len(np.unique(near)) == len(near) else None
+
+            def exact(it, place):
+                box = it.Shape.copy()
+                box.Placement = place
+                box = box.BoundBox
+                return np.array([box.XLength, box.YLength, box.ZLength, it.Shape.Area, it.Shape.Volume])
+
+            was, triangles = shown(o, self._place(o))
+            cut = np.array(taricha_code.unpack(request["triangles"], "i"))
+            if was.shape != want.shape or set(map(frozenset, cut.tolist())) != set(map(frozenset, triangles)):
+                raise ValueError("Points were added or taken away on %s. Only moved points and a new scale can be found" % o.Label)
+
+            def measured(points):
+                a, b, c = (points[cut[:, i]] for i in range(3))
+                cross = np.cross(b - a, c - a)
+                return np.array([*np.ptp(points, axis=0), np.linalg.norm(cross, axis=1).sum() / 2, (a * cross).sum() / 6])
+
+            least = 1e-6 * np.abs(want).max() + 1e-4  # mm: what Blender's own numbers round off
+            if not numbers or np.abs(want - was).max() <= least:
+                return {"fits": []}
+            sizes, goal = measured(was), measured(want)
+            rough = np.abs(exact(o, self._place(o)) - sizes)
+
+            def moves(at, value, unit):
+                """How far each point goes when the number grows by 1."""
+                step = max(abs(value) * 1e-4, 1e-4)
+                for step in (step, -step):
+                    self._write(*at, value + step, unit)
+                    points = paired(was, build())
+                    self._write(*at, value, unit)
+                    if points is not None:
+                        return (points - was) / step
+                return None
+
+            def solve(at, value, unit, pace, free):
+                x, points, whole = value, was, np.abs(free(want - was)).max()
+                near = 0.01 * whole + least
+                for _ in range(5):
+                    left, w = free(want - points), free(pace)
+                    if whole <= least or (w * w).sum() < 1e-12:
+                        return None
+                    new = x + float((w * left).sum() / (w * w).sum())
+                    # 70, not 69.99987; and a hand that wasn't steady makes it less exact.
+                    loose = min(max(2e-4 * abs(new - value), np.abs(left - w * (new - x)).max() / np.abs(w).max()), 2e-3 * abs(new - value))
+                    new = next((r for r in (round(new, n) for n in range(9)) if abs(r - new) <= loose), new)
+                    off = np.abs(left - w * (new - x)).max()
+                    if off > 0.6 * whole or new == x:
+                        return None
+                    self._write(*at, new, unit)
+                    built = build()
+                    if built is None:
+                        return None
+                    if built.shape != was.shape:  # a bigger circle gets more corners: compare what doesn't depend on them
+                        slack = 0.01 * np.abs(goal - sizes) + 2 * max(1, abs(new / value) if value else 1) ** 2 * rough + 1e-5 * np.abs(sizes) + least
+                        fits = np.abs(exact(part, carries.multiply(part.Placement)) - goal) <= slack
+                        return new if off <= near and fits.all() else None
+                    built = paired(points + pace * (new - x), built)
+                    if built is None:
+                        return None
+                    if np.abs(free(want - built)).max() <= near:
+                        return new
+                    pace, x, points = (built - points) / (new - x), new, built
+                return None
+
+            paces = [moves(*n[1:]) for n in numbers]
+            # Where it is first. Else the same shape elsewhere: pulled at its other side.
+            for free in (lambda a: a), (lambda a: a - a.mean(axis=0)):
+                fits = []
+                for (name, at, value, unit), pace in zip(numbers, paces):
+                    if pace is not None:
+                        new = solve(at, value, unit, pace, free)
+                        self._write(*at, value, unit)
+                        if new is not None:
+                            fits.append({"name": name, "was": value, "value": new, "unit": unit})
+                if fits:
+                    break
+            return {"fits": fits}
+        finally:
+            FreeCAD.closeDocument(trial.Name)
+            FreeCAD.setActiveDocument(front.Name)
+
+    def model_size_set(self, request):
+        """Change the number the user said yes to. One undo step; all goes back when the part can't be built."""
+        d, o = self._sent(request)
+        whose, path, text = self._own(d).get(request["name"], (None, "", None))
+        number = whose and self._number(whose, path, text)
+        if not number or number[1] != request["unit"] or not math.isclose(number[0], request["was"], rel_tol=1e-6, abs_tol=1e-9):
+            raise ValueError("%s was changed in FreeCAD meanwhile. Look for the size again" % request["name"])
+        d.openTransaction("Taricha")
+        try:
+            self._write(whose, path, text, request["value"], number[1])
+            d.recompute()
+            if not o.isValid():
+                raise ValueError("FreeCAD can't build %s with that size" % o.Label)
+        except Exception:
+            d.abortTransaction()
+            d.recompute()
+            raise
+        d.commitTransaction()
         return {}
 
     @staticmethod

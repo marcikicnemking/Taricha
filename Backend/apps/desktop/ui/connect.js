@@ -225,7 +225,7 @@
     const got = takes(from, to);
     return S.formulas.live(from) || (got ? got.parts || got.files.length > 0 : targets.includes(to));
   }
-  const sendsParts = (d) => MODELS.includes(d.from) && MODELS.includes(d.to) && takes(d.from, d.to)?.parts !== false;
+  const sendsParts = (d) => partsGo(d.from, d.to) && takes(d.from, d.to)?.parts !== false;
 
   function noteWay(p, both) {
     const all = { ...prefs.lineWays };
@@ -701,7 +701,8 @@
     const seconds = el('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', class: 'conn-number', value: '5', 'aria-label': 'Seconds to save' });
     const motion = el('div', { class: 'conn-motion', hidden: true },
       el('button', { type: 'button', class: 'button', title: 'An animation (.glb) for Godot, Unreal, Maya or the web, and a table (.csv) for ROS 2, MATLAB or Excel', onclick: saveMotion }, 'Save motion'), seconds, 'seconds');
-    const node = el('div', { class: 'conn-link' }, head, plan, message, sliders, motion, old, output);
+    const sizes = makeSizes(id);
+    const node = el('div', { class: 'conn-link' }, head, plan, message, sizes.node, sliders, motion, old, output);
     const knobs = new Map();
 
     async function saveMotion(e) {
@@ -756,6 +757,7 @@
         toggle.disabled = busy || v.fresh || (!on && Boolean(v.problem));
         toggle.setAttribute('aria-label', `${on ? 'Stop' : 'Start'} ${v.file ? name.textContent : 'the parts'}`);
         motion.hidden = !(v.moving && v.to === 'blender');
+        sizes.show(on && !v.file && v.from === 'freecad' && v.to === 'blender');
         showControls(Array.isArray(v.controls) ? v.controls : []);
         const atEnd = output.scrollHeight - output.scrollTop - output.clientHeight < 24;
         output.hidden = !v.output.trim();
@@ -763,6 +765,54 @@
           output.textContent = v.output;
           if (atEnd) output.scrollTop = output.scrollHeight;
         }
+      },
+    };
+  }
+
+  // A copy from FreeCAD that got another shape in Blender: which size in
+  // FreeCAD is that? Nothing changes there before the user's yes.
+  function makeSizes(id) {
+    const find = el('button', { type: 'button', class: 'button', onclick: look }, 'Find the size I changed');
+    const says = el('p', { class: 'conn-message', role: 'status' });
+    const answers = el('div', { class: 'conn-thing' });
+    const node = el('div', { hidden: true }, el('div', { class: 'conn-thing' }, find), says, answers);
+
+    function say(text, bad = false, buttons = []) {
+      const inside = answers.contains(document.activeElement);
+      says.textContent = text;
+      says.classList.toggle('is-err', bad);
+      answers.replaceChildren(...buttons.map(([label, run]) => el('button', { type: 'button', class: 'button', onclick: run }, label)));
+      if (inside) find.focus();   // the button that was clicked is gone
+    }
+    // One at a time: a second click would ask or change twice.
+    let working = false;
+    async function busy(text, run) {
+      if (working) return;
+      working = true;
+      say(text);
+      try { await run(); } catch (e) { say(errText(e), true); }
+      working = false;
+    }
+    function look() {
+      return busy('Looking for the size…', async () => {
+        const { part, fits } = await invoke('conn_size_find', { id });
+        const now = (f) => `${f.name} = ${f.value}${f.unit ? ` ${f.unit}` : ''}`;
+        const take = (f) => () => busy('Changing it in FreeCAD…', async () => {
+          await invoke('conn_size_set', { id, part, size: f });
+          say(`${now(f)} in FreeCAD now.`);
+        });
+        const leave = () => say('Nothing changed in FreeCAD.');
+        if (!fits.length) say(`No size in FreeCAD gives this shape of ${part}.`);
+        else if (fits.length === 1) say(`This looks like ${now(fits[0])}. Change it in FreeCAD?`, false, [['Yes', take(fits[0])], ['No', leave]]);
+        else say(`${fits.length} sizes in FreeCAD give this shape. Which one do you want to change?`, false, [...fits.map((f) => [now(f), take(f)]), ['None', leave]]);
+      });
+    }
+
+    return {
+      node,
+      show(on) {
+        if (!on && !node.hidden) say('');
+        node.hidden = !on;
       },
     };
   }
@@ -855,6 +905,8 @@
   const linksOf = (group) => views.filter((v) => groupOf(v) === group);
   const toSave = (v) => ({ id: v.fresh ? '' : v.id, from: v.from, to: v.to, file: v.file, unit: v.unit, up: v.up, all: v.all });
   const MODELS = ['blender', 'freecad'];   // apps that send their parts live
+  const EXACT = ['solidworks', 'fusion360'];   // apps that get FreeCAD's parts as a STEP file
+  const partsGo = (from, to) => MODELS.includes(from) && (MODELS.includes(to) || (from === 'freecad' && EXACT.includes(to)));
   const appId = (key) => (key.startsWith('file:') ? 'file' : key);
 
   // What could go from one app to another: what was cut there, a file the app
@@ -867,7 +919,7 @@
     if (id === 'file') { add(from.slice(5)); return list; }
     for (const v of cutOff.get(`${from}>${to}`) || []) add(v.file, v.unit, v.all, v.up);
     for (const v of views) if (v.from === id && v.file) add(v.file);
-    if (MODELS.includes(id) && MODELS.includes(to)) add('', 'mm', true);
+    if (partsGo(id, to)) add('', 'mm', true);
     if (tool(id)?.live) {
       const open = await invoke('conn_open_file', { tool_id: id }).catch(() => null);
       if (open) add(open);
@@ -932,7 +984,7 @@
     let list = (cutOff.get(`${from}>${to}`) || [])
       .map((v) => ({ ...toSave(v), id: '' }))
       .filter((c) => !links.some(same(c)) && !comesBack(c, links));
-    if (!list.length && MODELS.includes(from) && MODELS.includes(to)) list = [{ id: '', from, to, file: '', unit: 'mm', up: '', all: true }];
+    if (!list.length && partsGo(from, to)) list = [{ id: '', from, to, file: '', unit: 'mm', up: '', all: true }];
     return (await Promise.all(list.map(checked))).filter((x) => x.link).map(freshLink);
   }
 

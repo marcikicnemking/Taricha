@@ -364,10 +364,10 @@ fn run_file(id: usize, path: &Path, stop: &AtomicBool, mine: Option<PathBuf>, li
 /// to several apps) must not pick the same free name.
 static WRITING: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 
-struct Writing(PathBuf);
+pub(crate) struct Writing(pub(crate) PathBuf);
 
 impl Writing {
-    fn to(own: Option<PathBuf>, path: &Path, ext: &str) -> Self {
+    pub(crate) fn to(own: Option<PathBuf>, path: &Path, ext: &str) -> Self {
         let mut all = lock(&WRITING);
         let to = own.filter(|p| !all.contains(p)).unwrap_or_else(|| free_name(path, ext, &all));
         all.push(to.clone());
@@ -390,6 +390,13 @@ pub(crate) fn free_name(path: &Path, ext: &str, taken: &[PathBuf]) -> PathBuf {
         return first;
     }
     (1..).map(|n| path.with_file_name(format!("{stem}-{n}.{ext}"))).find(free).unwrap_or(first)
+}
+
+/// Whether `free_name` would have made `made` for `path`.
+pub(crate) fn named_after(made: &Path, path: &Path) -> bool {
+    let stem = |p: &Path| p.file_stem().unwrap_or_default().to_string_lossy().to_string();
+    let number = |n: &str| n.strip_prefix('-').is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+    made.parent() == path.parent() && stem(made).strip_prefix(&stem(path)).is_some_and(|rest| rest.is_empty() || number(rest))
 }
 
 /// Two free names of the same stem: `robot-motion.glb` and `robot-motion.csv`.

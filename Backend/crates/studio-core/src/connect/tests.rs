@@ -23,6 +23,12 @@ fn picks_the_way_by_file_and_app() {
     let why = step("vscode", "freecad", "/a/notes.txt").unwrap_err().to_string();
     assert!(why.starts_with("FreeCAD can't use .txt files. It takes .py, .step"), "{why}");
     assert!(step("blender", "blender", "").is_err() && step("vscode", "blender", "").is_err());
+    // Exact shapes come from FreeCAD alone, and without a file.
+    assert_eq!((step("freecad", "solidworks", "").unwrap(), step("freecad", "fusion360", "").unwrap()), (Step::Exact, Step::Exact));
+    for (from, file) in [("blender", ""), ("freecad", "/a/arm.step"), ("openscad", "/a/arm.scad")] {
+        let why = step(from, "solidworks", file).unwrap_err().to_string();
+        assert!(why.contains("only from FreeCAD"), "{from} {file}: {why}");
+    }
 }
 
 #[test]
@@ -32,7 +38,9 @@ fn says_what_can_go_over_a_line() {
     assert!(!ways("vscode", "freecad").unwrap().parts && !ways("blender", "blender").unwrap().parts && ways(ANY_FILE, "blender").is_ok());
     assert_eq!(ways("vscode", "openfoam").unwrap(), Ways { parts: false, files: vec!["controldict".into()] });
     assert!(ways("nothing", "blender").is_err() && ways("blender", "nothing").is_err() && ways("blender", ANY_FILE).is_err());
-    for to in targets() {
+    assert_eq!(ways("freecad", "solidworks").unwrap(), Ways { parts: true, files: vec![] });
+    assert!(!ways("blender", "solidworks").unwrap().parts);
+    for to in targets().into_iter().filter(|t| !EXACT.contains(t)) {
         let files = ways(ANY_FILE, to).unwrap().files;
         assert!(!files.is_empty() && files.iter().enumerate().all(|(i, f)| !files[..i].contains(f) && !f.starts_with('.')), "{to}: {files:?}");
     }
@@ -50,7 +58,7 @@ fn every_name_is_a_known_tool() {
     for t in RUNS_CODE.iter().copied().chain(MODELS.iter().map(|m| m.0)).chain(READS.iter().map(|r| r.0)) {
         assert!(KNOWN_TOOLS.iter().any(|(id, _)| *id == t), "{t}");
     }
-    assert!(targets().contains(&"python") && !targets().contains(&"solidworks"));
+    assert!(targets().contains(&"python") && targets().contains(&"solidworks") && !targets().contains(&"autocad"));
 }
 
 #[test]
@@ -237,24 +245,23 @@ struct App {
     own: Vec<String>,
     copies: std::collections::BTreeMap<String, Vec<String>>,
     asked: Vec<(String, String)>,
+    /// The document its parts are in.
+    file: PathBuf,
 }
 
 async fn stand_ins() -> (HubHandle, HashMap<&'static str, Arc<Mutex<App>>>) {
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
-    let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
-    let hub = bridge_hub::BridgeHub::new(&format!("127.0.0.1:{port}"));
+    // The hub picks its port: one picked here could be taken by another test before it starts.
+    let hub = bridge_hub::BridgeHub::new("127.0.0.1:0");
     let handle = hub.handle();
     tokio::spawn(hub.run());
+    soon("the hub runs", || handle.status().running).await;
+    let addr = handle.status().addr;
     let mut apps = HashMap::new();
     for (tool, unit) in MODELS {
         let app = Arc::new(Mutex::new(App { own: vec![format!("{tool} 0")], ..App::default() }));
         apps.insert(*tool, app.clone());
-        let stream = loop {
-            match tokio::net::TcpStream::connect(("127.0.0.1", port)).await {
-                Ok(s) => break s,
-                Err(_) => tokio::time::sleep(Duration::from_millis(10)).await,
-            }
-        };
+        let stream = tokio::net::TcpStream::connect(&addr).await.unwrap();
         let (r, mut w) = stream.into_split();
         let mut lines = tokio::io::BufReader::new(r).lines();
         w.write_all(format!("{{\"tool\":\"{tool}\",\"tool_version\":\"1\",\"bridge_version\":\"1\",\"session_token\":null,\"listen\":true}}\n").as_bytes()).await.unwrap();
@@ -278,6 +285,21 @@ async fn stand_ins() -> (HubHandle, HashMap<&'static str, Arc<Mutex<App>>>) {
                             if names.is_empty() { app.copies.remove(&key); } else { app.copies.insert(key, names); }
                             json!({})
                         }
+                        "model_step" => {
+                            let (sig, file) = (json!(app.own.join(",")), &app.file);
+                            match ask["path"].as_str() {
+                                Some(_) if sig == ask["sig"] => json!({ "names": null, "sig": sig, "file": file, "same": true }),
+                                None => json!({ "names": null, "sig": ask["sig"], "file": file, "wait": true }),
+                                Some(path) => {
+                                    assert_eq!(ask["new"], json!(!Path::new(path).exists()));
+                                    std::fs::write(path, app.own.join(",")).unwrap();
+                                    json!({ "names": null, "sig": sig, "file": file })
+                                }
+                            }
+                        }
+                        "model_size_out" => json!({ "part": "Plate", "unit": "m", "per_unit": 0.5, "vertices": "", "triangles": "" }),
+                        // Blender's half metres in FreeCAD's millimetres.
+                        "model_size_find" => json!({ "fits": [{ "name": format!("{} {}", ask["part"].as_str().unwrap(), ask["scale"]), "was": 60.0, "value": 70.0, "unit": "mm" }] }),
                         "code_run" | "code_state" => json!({ "loaded": true, "running": true, "controls": [], "out": ask["source"] }),
                         _ => json!({}),
                     }
@@ -286,9 +308,7 @@ async fn stand_ins() -> (HubHandle, HashMap<&'static str, Arc<Mutex<App>>>) {
             }
         });
     }
-    while MODELS.iter().any(|(t, _)| handle.live(t).is_none()) {
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
+    soon("the stand-ins link", || MODELS.iter().all(|(t, _)| handle.live(t).is_some())).await;
     (handle, apps)
 }
 
@@ -339,6 +359,63 @@ async fn parts_go_both_ways_without_coming_back() {
     soon("one more", || copies(freecad, &both[0].id).len() == 8).await;
     assert!(lock(blender).copies.is_empty() && lock(blender).asked[from..].iter().all(|a| a.0 == "model_out"));
     c.stop_all();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn exact_shapes_go_into_a_file_of_their_own() {
+    let d = dir("exact");
+    let (hub, apps) = stand_ins().await;
+    let freecad = &apps["freecad"];
+    lock(freecad).file = d.join("arm.FCStd");
+    std::fs::write(d.join("arm.step"), "the user's").unwrap();
+    let text = |n: &str| std::fs::read_to_string(d.join(n)).unwrap_or_default();
+    let c = Connections::new(hub, None);
+    let all = |to| Connection { all: true, ..conn("freecad", to, "") };
+    // Two apps at once: a file each.
+    let ids: Vec<String> = c.save(vec![all("solidworks"), all("fusion360")]).unwrap().into_iter().map(|l| l.id).collect();
+    ids.iter().for_each(|id| c.start(id).unwrap());
+    soon("both files", || text("arm-1.step") == "freecad 0" && text("arm-2.step") == "freecad 0").await;
+    soon("live", || c.views().iter().all(|v| v.now.state == "live")).await;
+    c.stop(&ids[1]);
+    let of = |id: &str| c.views().into_iter().find(|v| v.connection.id == id).unwrap().connection.made.unwrap().path;
+    let (mine, other) = (of(&ids[0]), of(&ids[1]));
+    let name = mine.file_name().unwrap().to_string_lossy().to_string();
+    let begun = Instant::now();
+    lock(freecad).own.push("freecad 1".into());
+    soon("the change", || text(&name) == "freecad 0,freecad 1").await;
+    assert!(begun.elapsed() < Duration::from_millis(300), "{:?}", begun.elapsed());
+    // Changed by the user: it is theirs now, and the next one goes beside it.
+    soon("noted", || c.get(&ids[0]).unwrap().made.unwrap().untouched().is_some()).await;
+    std::fs::write(&mine, "the user worked on this").unwrap();
+    // Not before the parts change: something that touches each file would get a new one all the time.
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    assert_eq!(std::fs::read_dir(&d).unwrap().count(), 3);
+    lock(freecad).own.push("freecad 2".into());
+    soon("another file", || text("arm-3.step") == "freecad 0,freecad 1,freecad 2").await;
+    // Another document: never into the file of the first one.
+    lock(freecad).file = d.join("gear.FCStd");
+    soon("its own file", || text("gear.step") == "freecad 0,freecad 1,freecad 2").await;
+    c.stop_all();
+    assert!(text("arm.step") == "the user's" && text(&name) == "the user worked on this" && std::fs::read_to_string(other).unwrap() == "freecad 0");
+}
+
+/// What the add-on says about its document decides where a file goes.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_strange_document_gets_no_exact_file() {
+    let d = dir("strange");
+    std::fs::write(d.join("arm.step"), "the user's").unwrap();
+    let (hub, apps) = stand_ins().await;
+    let c = Connections::new(hub, None);
+    let id = c.save(vec![Connection { all: true, ..conn("freecad", "solidworks", "") }]).unwrap().remove(0).id;
+    for file in [PathBuf::new(), "arm.FCStd".into(), "../arm.FCStd".into(), d.join(".."), d.join("gone/arm.FCStd")] {
+        lock(&apps["freecad"]).file = file.clone();
+        c.start(&id).unwrap();
+        soon("refused", || c.views()[0].now.state == "error").await;
+        assert!(c.views()[0].now.message.contains("where its document is") && c.get(&id).unwrap().made.is_none(), "{}: {:?}", file.display(), c.views()[0].now);
+        c.stop(&id);
+    }
+    assert_eq!(std::fs::read_dir(&d).unwrap().count(), 1);
+    assert!(!Path::new("arm.step").exists() && !Path::new("../arm.step").exists());
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1026,6 +1103,190 @@ async fn a_dimension_changed_in_real_blender_rebuilds_the_part_in_real_freecad()
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
         println!("{line}: the new shape is in Blender after {:?}", read.elapsed());
+    }
+    c.stop_all();
+}
+
+/// The same port, key and folder as above, FreeCAD only: its parts as an exact
+/// STEP file for SolidWorks, which stays right while they change.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore]
+async fn real_freecad_writes_exact_shapes() {
+    let hub = bridge_hub::BridgeHub::new(&format!("127.0.0.1:{}", std::env::var("TARICHA_TEST_PORT").unwrap()));
+    let handle = hub.handle();
+    handle.set_key("0123456789abcdef0123456789abcdef".into());
+    tokio::spawn(hub.run());
+    let begin = Instant::now();
+    while handle.live("freecad").is_none() {
+        assert!(begin.elapsed() < Duration::from_secs(150), "FreeCAD never linked");
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    }
+    let d = PathBuf::from(std::env::var("TARICHA_TEST_DIR").unwrap());
+    let c = Connections::new(handle.clone(), None);
+    let state = |id: &str| c.views().into_iter().find(|v| v.connection.id == id).unwrap().now;
+    // A plate with a round hole, in a group that stands 100 mm to the side, and a pin.
+    let script = d.join("part.py");
+    let base = "import FreeCAD, os\nd = FreeCAD.ActiveDocument or FreeCAD.newDocument('Test')\nb = d.addObject('Part::Box', 'Block')\nb.Length, b.Width, b.Height = WIDTH, 40, 8\nh = d.addObject('Part::Cylinder', 'Drill')\nh.Radius, h.Height = 5, 8\nh.Placement.Base = FreeCAD.Vector(20, 20, 0)\np = d.addObject('Part::Cut', 'Plate')\np.Base, p.Tool = b, h\nb.Visibility = h.Visibility = False\nn = d.addObject('Part::Cylinder', 'Pin')\nGROUP\nd.recompute()\nif not d.FileName: d.saveAs(os.path.join(os.path.dirname(__file__), 'plate.FCStd'))\n";
+    let write = |width: u32, group: &str| std::fs::write(&script, base.replace("WIDTH", &width.to_string()).replace("GROUP", group)).unwrap();
+    write(60, "");
+    let id = c.save(vec![conn("vscode", "freecad", script.to_str().unwrap())]).unwrap().remove(0).id;
+    c.start(&id).unwrap();
+    for _ in 0..600 {
+        if state(&id).state == "live" { break; }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert!(state(&id).state == "live", "{:?}", state(&id));
+    let code = id;
+    let id = c.save(vec![Connection { all: true, ..conn("freecad", "solidworks", "") }]).unwrap().remove(0).id;
+    c.start(&id).unwrap();
+    let step = d.join("plate.step");
+    let text = || std::fs::read_to_string(&step).unwrap_or_default();
+    let has = |what: &str| text().contains(what);
+    for (width, group) in [(60, ""), (75, ""), (110, ""), (90, "g = d.addObject('App::Part', 'Group')\ng.Placement.Base.x = 100\ng.addObject(p)")] {
+        let (begin, runs) = (Instant::now(), state(&code).count);
+        write(width, group);
+        while state(&code).count == runs && width != 60 {
+            tokio::time::sleep(Duration::from_millis(2)).await;
+        }
+        let ran = begin.elapsed();
+        let corner = if group.is_empty() { width } else { width + 100 };
+        while !has(&format!("({corner}.,40.,8.)")) {
+            assert!(begin.elapsed() < Duration::from_secs(8), "{width}: {:?} {:?}", state(&code), state(&id));
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        println!("{width} mm: the exact shape is in the file {:?} after the script was saved, {:?} after it ran", begin.elapsed(), begin.elapsed() - ran);
+        assert!(has("CYLINDRICAL_SURFACE") && !has("TRIANGULATED") && text().trim_end().ends_with("END-ISO-10303-21;"));
+        assert_eq!(has("'Plate'"), group.is_empty(), "a name of a part");
+    }
+    assert!(std::fs::read_dir(&d).unwrap().flatten().filter(|f| f.path().extension().is_some_and(|e| e == "step")).count() == 1);
+    // How long the add-on itself takes FreeCAD's time: an ask without news.
+    let begin = Instant::now();
+    for _ in 0..50 {
+        handle.call("freecad", "model_step", json!({ "key": "t", "all": true }), CALL_LIMIT).await.unwrap();
+    }
+    println!("one look takes {:?}", begin.elapsed() / 50);
+    c.stop_all();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_size_changes_only_after_a_yes() {
+    let (hub, apps) = stand_ins().await;
+    let c = Connections::new(hub, None);
+    let all = |from, to| Connection { all: true, ..conn(from, to, "") };
+    let both = c.save(vec![all("freecad", "blender"), all("blender", "freecad")]).unwrap();
+    let id = &both[0].id;
+    assert!(c.size_find(id).await.unwrap_err().to_string().contains("is off"));
+    for l in &both {
+        c.start(&l.id).unwrap();
+    }
+    assert!(c.size_find(&both[1].id).await.unwrap_err().to_string().contains("only a part from FreeCAD"));
+    let asked = |tool: &str, what: &str| lock(&apps[tool]).asked.iter().filter(|a| a.0 == what).count();
+    let found = c.size_find(id).await.unwrap();
+    assert_eq!((found.part.as_str(), found.fits[0].name.as_str(), found.fits[0].value), ("Plate", "Plate 500.0", 70.0));
+    assert_eq!((asked("freecad", "model_size_find"), asked("freecad", "model_size_set"), asked("blender", "model_size_done")), (1, 0, 0));
+    assert!(c.size_set(id, "Plate", &Size { value: f64::NAN, ..found.fits[0].clone() }).await.is_err());
+    c.size_set(id, "Plate", &found.fits[0]).await.unwrap();
+    assert_eq!((asked("freecad", "model_size_set"), asked("blender", "model_size_done")), (1, 1));
+    c.stop_all();
+    assert!(c.size_set(id, "Plate", &found.fits[0]).await.is_err());
+    assert_eq!(asked("freecad", "model_size_set"), 1);
+}
+
+/// With a real FreeCAD and a real Blender, as in the test above: the shape of a
+/// copy is changed in Blender, Taricha finds the size, and FreeCAD takes it only
+/// after a yes. Looking leaves nothing behind in FreeCAD. Prints the times.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore]
+async fn a_shape_changed_in_real_blender_becomes_a_size_in_real_freecad() {
+    let hub = bridge_hub::BridgeHub::new(&format!("127.0.0.1:{}", std::env::var("TARICHA_TEST_PORT").unwrap()));
+    let handle = hub.handle();
+    handle.set_key("0123456789abcdef0123456789abcdef".into());
+    tokio::spawn(hub.run());
+    let begin = Instant::now();
+    for app in ["freecad", "blender"] {
+        while handle.live(app).is_none() {
+            assert!(begin.elapsed() < Duration::from_secs(150), "{app} never linked");
+            tokio::time::sleep(Duration::from_millis(200)).await;
+        }
+    }
+    let d = PathBuf::from(std::env::var("TARICHA_TEST_DIR").unwrap());
+    let c = Connections::new(handle.clone(), None);
+    let state = |id: &str| c.views().into_iter().find(|v| v.connection.id == id).unwrap().now;
+    // Saves the script and waits until the app ran it.
+    let run = |id: String, path: PathBuf, code: String| { let (c, state) = (&c, &state); async move {
+        let before = state(&id).count;
+        std::fs::write(&path, code).unwrap();
+        if state(&id).state == "off" { c.start(&id).unwrap(); }
+        for _ in 0..600 {
+            let now = state(&id);
+            assert_ne!(now.state, "error", "{now:?}");
+            if now.count > before && now.state == "live" { return now.output; }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        panic!("didn't run: {:?}", state(&id));
+    } };
+    let (part, look, change) = (d.join("part.py"), d.join("look.py"), d.join("change.py"));
+    for f in [&part, &look, &change] { std::fs::write(f, "x = 1\n").unwrap(); }
+    let save = |to: &str, f: &Path| c.save(vec![conn("vscode", to, f.to_str().unwrap())]).unwrap().remove(0).id;
+    let (part_id, look_id, change_id) = (save("freecad", &part), save("freecad", &look), save("blender", &change));
+    // A plate with a hole in its middle; its height is the sum of two numbers.
+    run(part_id, part, "import FreeCAD\nd = FreeCAD.ActiveDocument or FreeCAD.newDocument('Test')\nv = d.addObject('App::VarSet', 'Sizes')\nfor n, x in (('plate_width', 60), ('hole_radius', 5), ('foot', 10), ('rise', 15)):\n    v.addProperty('App::PropertyLength', n)\n    setattr(v, n, x)\nb = d.addObject('Part::Box', 'Block')\nb.Width = 40\nb.setExpression('Length', 'Sizes.plate_width')\nb.setExpression('Height', 'Sizes.foot + Sizes.rise')\nh = d.addObject('Part::Cylinder', 'Drill')\nh.setExpression('Radius', 'Sizes.hole_radius')\nh.Height = 200\nh.setExpression('Placement.Base.x', 'Sizes.plate_width / 2')\nh.Placement.Base.y = 20\np = d.addObject('Part::Cut', 'Plate')\np.Base, p.Tool = b, h\nb.Visibility = h.Visibility = False\nd.recompute()\n".into()).await;
+    let mut parts = conn("freecad", "blender", "");
+    parts.all = true;
+    let id = c.save(vec![parts]).unwrap().remove(0).id;
+    c.start(&id).unwrap();
+    let sizes = || async {
+        let seen = handle.call("blender", "model_see", json!({}), Duration::from_secs(20)).await.unwrap();
+        seen["parts"].as_array().unwrap().iter().find(|p| p["name"] == "Plate").map(|p| p["size"].as_array().unwrap().iter().map(|n| n.as_f64().unwrap()).collect::<Vec<_>>())
+    };
+    let is = |want: [f64; 3]| { let sizes = &sizes; async move {
+        let begun = Instant::now();
+        while !sizes().await.is_some_and(|s| s.iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-5)) {
+            assert!(begun.elapsed() < Duration::from_secs(20), "Blender shows {:?}, not {want:?}", sizes().await);
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        begun.elapsed()
+    } };
+    is([0.06, 0.04, 0.025]).await;
+    // What looking must not change. The script itself changes nothing either.
+    let trace = |n: u32| { let (run, look_id, look) = (&run, look_id.clone(), look.clone()); async move {
+        run(look_id, look, format!("import FreeCAD, FreeCADGui\nd = FreeCAD.ActiveDocument\nprint({n} and [d.Name, d.UndoNames, d.RedoNames, d.isTouched(), FreeCADGui.ActiveDocument.Modified, [str(getattr(d.Sizes, p)) for p in d.Sizes.PropertiesList], d.Plate.Shape.hashCode(), sorted(FreeCAD.listDocuments()), [o.Name for o in FreeCADGui.Selection.getSelection()]])\n")).await
+    } };
+    run(look_id.clone(), look.clone(), "import FreeCADGui\nFreeCADGui.ActiveDocument.Modified = False\n".into()).await;
+    let begin = "import bpy, math\no = next(o for o in bpy.data.objects if o.name == 'Plate' and o.get('taricha_from'))\n";
+    let edit_mode = "bpy.context.view_layer.objects.active = o\nbpy.ops.object.mode_set(mode='EDIT')\nimport bmesh\nm = bmesh.from_edit_mesh(o.data)\nfor v in m.verts:\n    x, y, z = v.co\n";
+    type Edit<'a> = (&'a str, String, &'a [(&'a str, f64)], [f64; 3]);
+    let edits: [Edit; 6] = [
+        ("wider in Edit Mode", format!("{edit_mode}    v.co.x += 0.01 if x > 0.059 else 0.005 if 0.001 < x else 0\nbmesh.update_edit_mesh(o.data)\n"), &[("plate_width", 70.0)], [0.07, 0.04, 0.025]),
+        ("a wider hole", "for v in o.data.vertices:\n    x, y, z = v.co\n    if math.hypot(x - 0.035, y - 0.02) < 0.006:\n        v.co = (0.035 + (x - 0.035) * 1.6, 0.02 + (y - 0.02) * 1.6, z)\n".into(), &[("hole_radius", 8.0)], [0.07, 0.04, 0.025]),
+        ("scaled in height, moved and turned", "o.scale.z = 1.2\no.location = (0.1, 0, 0)\no.rotation_euler.z = 1\n".into(), &[("foot", 15.0), ("rise", 20.0)], [0.07, 0.04, 0.03]),
+        ("scaled in depth, which has no name", "o.scale.y = 1.5\n".into(), &[], [0.0; 3]),
+        ("a corner pulled", "o.scale.y = 1\no.data.vertices[0].co.x -= 0.01\n".into(), &[], [0.0; 3]),
+        ("narrower", "o.data.vertices[0].co.x += 0.01\nfor v in o.data.vertices:\n    x = v.co.x\n    v.co.x -= 0.02 if x > 0.069 else 0.01 if 0.001 < x else 0\n".into(), &[("plate_width", 50.0)], [0.05, 0.04, 0.03]),
+    ];
+    for (n, (what, code, want, then)) in (1u32..).zip(edits) {
+        run(change_id.clone(), change.clone(), format!("{begin}{code}")).await;
+        let before = trace(2 * n).await;
+        let begun = Instant::now();
+        let found = c.size_find(&id).await.unwrap_or_else(|e| panic!("{what}: {e}"));
+        let took = begun.elapsed();
+        assert_eq!(found.fits.iter().map(|f| (f.name.as_str(), f.value)).collect::<Vec<_>>(), want, "{what}");
+        assert_eq!(trace(2 * n + 1).await, before, "{what}: looking left something behind");
+        let Some(first) = found.fits.first() else {
+            println!("{what}: nothing fits, after {took:?}");
+            continue;
+        };
+        // The user reads the question. Meanwhile the parts are asked for as often as before.
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        let (begun, sent) = (Instant::now(), state(&id).count);
+        c.size_set(&id, &found.part, first).await.unwrap();
+        while state(&id).count == sent {
+            assert!(begun.elapsed() < Duration::from_secs(20), "{what}: the exact shape never came");
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        is(then).await;
+        println!("{what}: {:?} after {took:?}, and the exact shape {:?} after the yes", found.fits, begun.elapsed());
+        run(look_id.clone(), look.clone(), format!("import FreeCADGui\nx = {n}\nFreeCADGui.ActiveDocument.Modified = False\n")).await;
     }
     c.stop_all();
 }

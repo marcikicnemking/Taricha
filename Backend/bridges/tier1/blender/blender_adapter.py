@@ -24,8 +24,10 @@ bl_info = {
     "category": "System",
 }
 
+import array
 import base64
 import contextlib
+import itertools
 import json
 import math
 import os
@@ -177,6 +179,9 @@ class BlenderHost(taricha_code.Host if taricha_code else object):
         "usdz": ("wm.usd_import", False), "abc": ("wm.alembic_import", False), "svg": ("import_curve.svg", False),
     }
 
+    def __init__(self):
+        self._put = {}  # (connection, part) -> what its copy looked like when it came
+
     @contextlib.contextmanager
     def working(self):
         """Blender's tools (bpy.ops) need a window to work in; a timer has none."""
@@ -308,11 +313,7 @@ class BlenderHost(taricha_code.Host if taricha_code else object):
 
         key, title = str(request["key"]), "From %s" % request["from"]
         scale = request["scale"] / self._unit()
-        there = {}
-        for o in bpy.data.objects:
-            tag = o.get(self.FROM)
-            if isinstance(tag, str) and tag.startswith(key + ":"):
-                there.setdefault(tag[len(key) + 1:], o)
+        there = self._copies(key)
         folder = bpy.data.collections.get(title)
         if folder is None:
             folder = bpy.data.collections.new(title)
@@ -334,9 +335,61 @@ class BlenderHost(taricha_code.Host if taricha_code else object):
             o.data.clear_geometry()
             o.data.from_pydata(points, [], triangles)
             o.data.update()
+            self._put[key, name] = zlib.crc32(self._corners(o))
         self._remove(list(there.values()))
         self.done(False)
         return {"parts": len(request["objects"])}
+
+    def _copies(self, key):
+        """Name -> the copy that connection put here."""
+        import bpy  # noqa: PLC0415
+
+        there = {}
+        for o in bpy.data.objects:
+            tag = o.get(self.FROM)
+            if isinstance(tag, str) and tag.startswith(key + ":"):
+                there.setdefault(tag[len(key) + 1:], o)
+        return there
+
+    @staticmethod
+    def _corners(o):
+        co = array.array("f", bytes(len(o.data.vertices) * 12))
+        o.data.vertices.foreach_get("co", co)
+        return co
+
+    def model_size_out(self, request):
+        """The copy whose shape the user changed, with its scale. Where it stands and how it is turned isn't its shape."""
+        key, changed = str(request["key"]), {}
+        for name, o in self._copies(key).items():
+            if o.type != "MESH":
+                continue
+            if o.mode == "EDIT":
+                o.update_from_editmode()
+            if any(abs(s - 1) > 1e-6 for s in o.scale) or zlib.crc32(self._corners(o)) != self._put.get((key, name)):
+                changed[name] = o
+        if not changed:
+            raise ValueError("No copy has another shape yet. Move points of one in Edit Mode or scale it, then try again")
+        picked = changed if len(changed) == 1 else {n: o for n, o in changed.items() if o.select_get()}
+        if len(picked) != 1:
+            raise ValueError("%d copies have another shape. Select one of them in Blender" % len(changed))
+        (name, o), = picked.items()
+        o.data.calc_loop_triangles()
+        cut = array.array("i", bytes(len(o.data.loop_triangles) * 12))
+        o.data.loop_triangles.foreach_get("vertices", cut)
+        corners = array.array("f", [n * s for n, s in zip(self._corners(o), itertools.cycle(o.scale))])
+        return {"part": name, "unit": "m", "per_unit": self._unit(),
+                "vertices": base64.b64encode(corners).decode("ascii"), "triangles": base64.b64encode(cut).decode("ascii")}
+
+    def model_size_done(self, request):
+        """FreeCAD took the size: the exact shape is on its way, and would be scaled again."""
+        import bpy  # noqa: PLC0415
+
+        o = self._copies(str(request["key"])).get(request["part"])
+        if o is not None:
+            if o.mode == "EDIT" and bpy.ops.object.mode_set.poll():
+                bpy.ops.object.mode_set(mode="OBJECT")
+            o.scale = (1, 1, 1)
+        return {}
 
     def file_in(self, request):
         """Read a file again; a part the user moved stays where it was put."""

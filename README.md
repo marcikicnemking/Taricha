@@ -50,10 +50,13 @@ What goes from one app to the other depends on the two apps:
 | **A script** | A Python file runs inside Blender, FreeCAD, KiCad, QGIS or Krita each time you save it. With a typo in it, the last version that worked stays |
 | **A file** | The other app reads it again after each save: STL, STEP, SVG, GeoJSON and more. If it has to be converted first, Taricha runs the program for that |
 | **Parts in Blender or FreeCAD** | They show up in the other one while you work, as a copy made of triangles (a mesh) |
+| **Exact shapes from FreeCAD** | For SolidWorks and Fusion 360, Taricha keeps a STEP file beside your FreeCAD document, where a round hole is still a round hole. You load it again there after a change |
 | **Numbers** | Write `width = 60 mm` in the formula sheet once and send it to your apps. In Blender, FreeCAD and QGIS you can change it there too, and it comes back |
 
 **Good to know:**
 - A part belongs to the app you made it in. Change it there: the copy in the other app is replaced at the next change.
+- Changed the shape of a FreeCAD part in Blender after all? If the part has sizes with names, Taricha can find the one that
+  gives your shape: "This looks like width = 70 mm. Change it in FreeCAD?"
 - A connection runs only after you click **Start**, each time you open Taricha.
 - Connections work on your own computer, without the internet.
 
